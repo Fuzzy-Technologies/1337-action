@@ -4,12 +4,16 @@ Check tracked Python files for syntax errors, tracked Markdown tables for
 alignment, and the license declared in the root `pyproject.toml`. A missing
 file or license declaration produces `not_assessed` for the license check.
 
-Only these three quality checks run. Project code is never executed.
+[Copy the workflow](.github/workflows/quickstart.yml) · [Test run](https://github.com/Fuzzy-Technologies/1337-action/actions/runs/50900760576) · [1337](https://github.com/Fuzzy-Technologies/1337)
+
+This action produces a standalone HTML report, SARIF 2.1.0 and JSON.
+It does not execute project code or assess vulnerabilities.
 
 ## Add the action
 
-Save this as `.github/workflows/1337-quality.yml`. The action sets up Python
-3.13 directly on a GitHub-hosted Ubuntu runner.
+Save the YAML below as `.github/workflows/1337-quality.yml`. Choose the SPDX
+identifier your project allows. The action sets up Python 3.13 on a
+GitHub-hosted Ubuntu runner. No Docker or manual installation is required.
 
 ```yaml
 name: 1337 Repository Quality
@@ -25,13 +29,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: Fuzzy-Technologies/1337-action@docs/repository-quality-example
+      - uses: Fuzzy-Technologies/1337-action@99fe8012e87ae9fa02d115ce0687fc75d5a9dc07
         id: quality
+        with:
+          version: '0.4.164'
+          allowed-license: 'Apache-2.0'
 ```
 
-The example follows the current review branch. After publication, use `@v1` to follow v1 updates or
-`@v1.0.0` to select that release. The `version` input selects the tools source
-independently of the action release.
+The example pins the tested **v1.0.0 candidate**. After publication, use
+`@v1` to follow v1 updates or `@v1.0.0` to select the first release.
+The `version` input selects the quality tools independently of the action tag.
+Unsupported versions fail before creating a report.
 
 ## Inputs
 
@@ -59,9 +67,11 @@ Open the workflow run, select **Artifacts** and download the archive containing 
 report in a browser to filter findings offline, switch between light and dark
 themes, and follow GitHub links to files at the checked revision.
 
-A step with findings can still pass by default. To require a clean result,
-add `with: {fail-on-findings: 'true'}` to the action step. Both modes retain the
+By default, findings leave the step successful. To require a clean result,
+add `fail-on-findings: 'true'` under `with` in the action step. Both modes retain the
 reports before applying the gate. Analysis or reporting errors fail the step.
+
+If no supported files or license declaration are available, the step fails.
 
 Use `steps.quality.outputs` to read `findings-count`, `artifact-name`,
 `artifact-id`, `artifact-url`, `sarif-file`, and `html-file`.
