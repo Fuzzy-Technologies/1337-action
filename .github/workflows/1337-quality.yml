@@ -1,0 +1,11 @@
+name: 1337 repository quality
+on: [pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    uses: Fuzzy-Technologies/1337/.github/workflows/1337-repository.yml@f4f438b4e1a62ef89652ea4a790e5b855b421114
+    with:
+      allowed-license: Apache-2.0
