@@ -1,0 +1,138 @@
+name: 1337 Repository Quality
+description: Check Python syntax, Markdown tables and license metadata. Download HTML, SARIF and JSON together.
+author: Fuzzy Technologies
+branding:
+  icon: check-circle
+  color: purple
+
+inputs:
+  version:
+    description: Exact repository quality source version (independent of the action tag)
+    required: false
+    default: '0.4.164'
+  allowed-license:
+    description: One SPDX license identifier allowed for the root pyproject.toml
+    required: false
+    default: Apache-2.0
+  fail-on-findings:
+    description: Fail after retaining reports when a check finds a problem
+    required: false
+    default: 'false'
+  upload-sarif:
+    description: Send this run's quality results to GitHub Code Scanning
+    required: false
+    default: 'false'
+
+outputs:
+  findings-count:
+    description: Number of reported quality issues
+    value: ${{ steps.quality.outputs.count }}
+  artifact-name:
+    description: Unique name of the report artifact
+    value: ${{ steps.quality.outputs.name }}
+  artifact-id:
+    description: Uploaded artifact identifier
+    value: ${{ steps.reports.outputs.artifact-id }}
+  artifact-url:
+    description: GitHub artifact download link
+    value: ${{ steps.reports.outputs.artifact-url }}
+  sarif-file:
+    description: Absolute path to the local SARIF report
+    value: ${{ steps.quality.outputs.sarif }}
+  html-file:
+    description: Absolute path to the offline HTML report
+    value: ${{ steps.quality.outputs.html }}
+
+runs:
+  using: composite
+  steps:
+    - name: Validate inputs and reserve an isolated checkout
+      id: setup
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
+        UPLOAD_SARIF: ${{ inputs.upload-sarif }}
+      run: |
+        set -euo pipefail
+        if [[ "$VERSION" != '0.4.164' ]]; then
+          echo '::error::Unsupported quality tools version. Use 0.4.164.'
+          exit 2
+        fi
+        for flag in "$FAIL_ON_FINDINGS" "$UPLOAD_SARIF"; do
+          if [[ "$flag" != true && "$flag" != false ]]; then
+            echo '::error::Use true or false for fail-on-findings and upload-sarif.'
+            exit 2
+          fi
+        done
+        cd "$GITHUB_WORKSPACE"
+        path=$(mktemp -d .1337-tools-XXXXXXXXXX)
+        echo "path=$path" >> "$GITHUB_OUTPUT"
+
+    - name: Check out the pinned 1337 quality tools
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: Fuzzy-Technologies/1337
+        ref: f4f438b4e1a62ef89652ea4a790e5b855b421114
+        path: ${{ steps.setup.outputs.path }}
+        persist-credentials: false
+        sparse-checkout-cone-mode: false
+        sparse-checkout: |
+          /CHANGELOG.md
+          /tools/repository_quality.py
+          /tools/markdown_tables.py
+          /src/fuzzy1337/__init__.py
+          /src/fuzzy1337/adapters/__init__.py
+          /src/fuzzy1337/adapters/contracts.py
+          /src/fuzzy1337/evidence.py
+          /src/fuzzy1337/license_policy.py
+          /src/fuzzy1337/model.py
+          /src/fuzzy1337/workspace.py
+
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.13"
+
+    - name: Read tracked files and prepare reports
+      id: quality
+      shell: bash
+      env:
+        TOOLS: ${{ steps.setup.outputs.path }}
+        ALLOWED_LICENSE: ${{ inputs.allowed-license }}
+        QUALITY_VERSION: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
+      run: python -IS "$GITHUB_ACTION_PATH/quality_action.py"
+
+    - name: Save HTML, SARIF and JSON
+      id: reports
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ steps.quality.outputs.name }}
+        path: ${{ steps.quality.outputs.directory }}
+        if-no-files-found: error
+
+    - name: Send this quality report to GitHub Code Scanning
+      if: inputs.upload-sarif == 'true'
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        sarif_file: ${{ steps.quality.outputs.sarif }}
+        category: 1337-repository-quality
+        wait-for-processing: true
+
+    - name: Apply the requested quality policy
+      if: inputs.fail-on-findings == 'true' && steps.quality.outputs.count != '0'
+      shell: bash
+      run: |
+        echo '::error::Quality checks found issues. Download the report from this run.'
+        exit 1
+
+    - name: Remove this run's temporary checkout
+      if: always() && steps.setup.outputs.path != ''
+      shell: bash
+      env:
+        TOOLS: ${{ steps.setup.outputs.path }}
+      run: |
+        set -euo pipefail
+        [[ "$TOOLS" =~ ^\.1337-tools-[a-zA-Z0-9]{10}$ ]]
+        rm -rf -- "$GITHUB_WORKSPACE/$TOOLS"

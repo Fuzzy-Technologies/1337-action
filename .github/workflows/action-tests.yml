@@ -1,0 +1,187 @@
+name: Standalone action tests
+
+on:
+  pull_request:
+    branches: [develop, master]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  unit:
+    name: Python 3.13 unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - run: python -m unittest discover -s tests
+      - name: Check the action repository itself
+        uses: ./
+        with:
+          fail-on-findings: 'true'
+
+  consumer:
+    name: Consumer (${{ matrix.case }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - case: clean
+            step: defaults
+            line: 0
+            outcome: success
+          - case: findings-by-default
+            step: defaults
+            line: 1
+            outcome: success
+          - case: fail-on-findings
+            step: gated
+            line: 2
+            outcome: failure
+          - case: table-and-license
+            step: defaults
+            line: 0
+            outcome: success
+          - case: unavailable-version
+            step: unavailable
+            outcome: failure
+    steps:
+      - name: Start timing
+        run: printf 'ACTION_TEST_STARTED=%s\n' "$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Check out the action revision under test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: action
+          persist-credentials: false
+
+      - name: Create a tracked consumer fixture
+        env:
+          ACTION_SHA: ${{ github.sha }}
+          EXPECTED_LINE: ${{ matrix.line }}
+          FIXTURE: ${{ matrix.case }}
+        run: |
+          test "$(git -C action rev-parse HEAD)" = "$ACTION_SHA"
+          git init --quiet .
+          case "$EXPECTED_LINE" in
+            1) printf 'return 0\n' > main.py ;;
+            2) printf '\nreturn 0\n' > main.py ;;
+            *) printf 'raise RuntimeError("The quality check must not execute this fixture.")\n' > main.py ;;
+          esac
+          printf '%s\n' '| Name | Value |' '| ---- | ----- |' '| Foo  | Bar   |' > README.md
+          printf '%s\n' '[project]' 'license = "Apache-2.0"' > pyproject.toml
+          if [[ "$FIXTURE" == table-and-license ]]; then
+            printf '%s\n' '| hi | v |' '| --- | --- |' '| Longer | a |' > README.md
+            printf '%s\n' '[project]' 'license = "MIT"' > pyproject.toml
+          fi
+          git add -- main.py README.md pyproject.toml
+          fixture_bytes=$(wc -c main.py README.md pyproject.toml | awk 'END {print $1}')
+          printf 'FIXTURE_BYTES=%s\n' "$fixture_bytes" >> "$GITHUB_ENV"
+
+      - name: Run with defaults
+        id: defaults
+        if: matrix.step == 'defaults'
+        continue-on-error: true
+        uses: ./action
+
+      - name: Run with the findings gate enabled
+        id: gated
+        if: matrix.step == 'gated'
+        continue-on-error: true
+        uses: ./action
+        with:
+          version: '0.4.164'
+          fail-on-findings: 'true'
+
+      - name: Run with an unavailable version
+        id: unavailable
+        if: matrix.step == 'unavailable'
+        continue-on-error: true
+        uses: ./action
+        with:
+          version: '0.0.0'
+
+      - name: Check the outcome and action outputs
+        id: result
+        env:
+          ACTION_STEP: ${{ matrix.step }}
+          EXPECTED_OUTCOME: ${{ matrix.outcome }}
+          EXPECTED_LINE: ${{ matrix.line }}
+          FIXTURE: ${{ matrix.case }}
+          OUTCOME: ${{ steps[matrix.step].outcome }}
+          FINDINGS_COUNT: ${{ steps[matrix.step].outputs.findings-count }}
+          ARTIFACT_NAME: ${{ steps[matrix.step].outputs.artifact-name }}
+          ARTIFACT_ID: ${{ steps[matrix.step].outputs.artifact-id }}
+          ARTIFACT_URL: ${{ steps[matrix.step].outputs.artifact-url }}
+          SARIF_FILE: ${{ steps[matrix.step].outputs.sarif-file }}
+          HTML_FILE: ${{ steps[matrix.step].outputs.html-file }}
+        run: |
+          printf 'Observed outcome: %s (expected %s)\n' "$OUTCOME" "$EXPECTED_OUTCOME"
+          test "$OUTCOME" = "$EXPECTED_OUTCOME"
+          if [ "$ACTION_STEP" = unavailable ]; then
+            test -z "$FINDINGS_COUNT$ARTIFACT_NAME$ARTIFACT_ID$ARTIFACT_URL$SARIF_FILE$HTML_FILE"
+            test -z "$(find "$RUNNER_TEMP" -type f -name '1337-quality.*' -print -quit)"
+            exit 0
+          fi
+          # A failed composite can be checked using its distinct fixture even without outputs.
+          if [ "$ACTION_STEP" = gated ] && [ -z "$ARTIFACT_ID" ]; then
+            test -z "$FINDINGS_COUNT$ARTIFACT_NAME$ARTIFACT_URL$SARIF_FILE$HTML_FILE"
+            exit 0
+          fi
+          expected_count=$((EXPECTED_LINE > 0))
+          if [[ "$FIXTURE" == table-and-license ]]; then expected_count=2; fi
+          test "$FINDINGS_COUNT" = "$expected_count"
+          [[ "$ARTIFACT_NAME" == 1337-quality-* ]]
+          [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          test "$ARTIFACT_URL" = "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts/$ARTIFACT_ID"
+          test "${SARIF_FILE##*/}" = 1337-quality.sarif
+          test -f "$SARIF_FILE"
+          test "${HTML_FILE##*/}" = 1337-quality.html
+          test -f "$HTML_FILE"
+          printf 'artifact-id=%s\n' "$ARTIFACT_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Download the quality reports
+        id: download
+        if: matrix.step != 'unavailable'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ steps.result.outputs.artifact-id }}
+          pattern: ${{ steps.result.outputs.artifact-id == '' && '1337-quality-*' || '' }}
+          path: ${{ runner.temp }}/1337-action-test
+
+      - name: Record consumer run metadata
+        if: always()
+        env:
+          ACTION_SHA: ${{ github.sha }}
+          CASE: ${{ matrix.case }}
+          DOWNLOAD_OUTCOME: ${{ steps.download.outcome }}
+        run: |
+          now=$(date +%s)
+          {
+            printf -- '- Quality tools 0.4.164 · GitHub event %s\n' "$GITHUB_EVENT_NAME"
+            printf '### Consumer case %s\n\n' "$CASE"
+            printf -- '- Action SHA: %s\n' "$ACTION_SHA"
+            printf -- '- Runner OS: %s, image %s (%s)\n' "$RUNNER_OS" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+            printf -- '- Fixture: 3 tracked files, %s bytes\n' "${FIXTURE_BYTES:-unavailable}"
+            printf -- '- Elapsed from first runner step: %s s (artifact download %s)\n' "$((now - ACTION_TEST_STARTED))" "$DOWNLOAD_OUTCOME"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify the downloaded report contents
+        if: matrix.step != 'unavailable'
+        env:
+          EXPECTED_LINE: ${{ matrix.line }}
+          FIXTURE: ${{ matrix.case }}
+          ARTIFACT_ID: ${{ steps.result.outputs.artifact-id }}
+        run: python3 action/tests/verify_artifact.py "$RUNNER_TEMP/1337-action-test" "$EXPECTED_LINE"

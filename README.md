@@ -1,19 +1,18 @@
-# 1337 for GitHub Actions
+# 1337 Repository Quality
 
-**[Copy the working example](.github/workflows/1337-quality.yml)** to check Python
-syntax, Markdown table alignment and the license declared in `pyproject.toml`
-on pull requests. The report is JSON. These checks do not assess vulnerabilities
-or produce SARIF.
+Check tracked Python files for syntax errors, tracked Markdown tables for
+alignment, and the license declared in the root `pyproject.toml`. A missing
+file or license declaration produces `not_assessed` for the license check.
 
-## Add the check to your repository
+Only these three quality checks run. Project code is never executed.
 
-1. Save the YAML below as `.github/workflows/1337-quality.yml`.
-2. Set `allowed-license` to the SPDX identifier your project allows, such as
-   `MIT` or `Apache-2.0`.
-3. Open a pull request and look for **1337 repository quality** in the checks.
+## Add the action
+
+Save this as `.github/workflows/1337-quality.yml`. The action sets up Python
+3.13 directly on a GitHub-hosted Ubuntu runner.
 
 ```yaml
-name: 1337 repository quality
+name: 1337 Repository Quality
 on: [pull_request]
 
 permissions:
@@ -21,33 +20,51 @@ permissions:
 
 jobs:
   quality:
-    uses: Fuzzy-Technologies/1337/.github/workflows/1337-repository.yml@f4f438b4e1a62ef89652ea4a790e5b855b421114
-    with:
-      allowed-license: Apache-2.0
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: Fuzzy-Technologies/1337-action@docs/repository-quality-example
+        id: quality
 ```
 
-Already have a workflow? Copy only the `quality` job under your existing
-`jobs` key and allow it to read repository contents. The
-[reusable workflow](https://github.com/Fuzzy-Technologies/1337/blob/f4f438b4e1a62ef89652ea4a790e5b855b421114/.github/workflows/1337-repository.yml)
-handles checkout and Python 3.13 setup on Ubuntu. It reads tracked files
-without running project code.
+The example follows the current review branch. After publication, use `@v1` to follow v1 updates or
+`@v1.0.0` to select that release. The `version` input selects the tools source
+independently of the action release.
+
+## Inputs
+
+| Input              | Default      | Description                                                                                                               |
+| ------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `version`          | `0.4.164`    | Selects the exact supported repository-quality tools version. Uses the pinned source at patch 164, independently of PyPI. |
+| `allowed-license`  | `Apache-2.0` | A single SPDX license identifier.                                                                                         |
+| `fail-on-findings` | `false`      | Set to `true` to fail on findings after the report artifact is available.                                                 |
+| `upload-sarif`     | `false`      | Set to `true` to send the quality SARIF report to GitHub Code Scanning. This requires `security-events: write`.           |
+
+For SARIF upload from a private repository, set `upload-sarif: true` and give
+the job these permissions.
+
+```yaml
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+```
 
 ## Read the result
 
-Open **Actions → 1337 repository quality → the run → Artifacts**.
-Download `1337-quality-<run ID>-<attempt>` and open `1337-quality.json`.
+Open the workflow run, select **Artifacts** and download the archive containing `1337-quality.json`,
+`1337-quality.sarif`, and `1337-quality.html`. Open the self-contained HTML
+report in a browser to filter findings offline, switch between light and dark
+themes, and follow GitHub links to files at the checked revision.
 
-- **Pass** means the covered checks passed. Check the file counts. If the root
-  `pyproject.toml` or license declaration is missing, the license result is
-  `not_assessed`, even when the repository has a `LICENSE` file.
-- **Failed check** uploads the report before failing the job. Inspect the file
-  locations and license decision in the JSON.
-- **Incomplete run** can fail without a report, for example when there are no
-  supported files or the project metadata is invalid. Check the failed step.
+A step with findings can still pass by default. To require a clean result,
+add `with: {fail-on-findings: 'true'}` to the action step. Both modes retain the
+reports before applying the gate. Analysis or reporting errors fail the step.
 
-## Can I use this repository as an action?
+Use `steps.quality.outputs` to read `findings-count`, `artifact-name`,
+`artifact-id`, `artifact-url`, `sarif-file`, and `html-file`.
 
-The example calls an entire job with `jobs.quality.uses`. A standalone action
-would run inside `steps` and need an `action.yml` at the repository root.
-This repository has no released action or `v1` tag yet.
-[Track the standalone action](https://github.com/Fuzzy-Technologies/1337/issues/614).
+The [reusable workflow example](.github/workflows/1337-quality.yml) runs as a
+job and produces a JSON report only.
