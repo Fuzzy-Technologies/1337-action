@@ -4,10 +4,16 @@ Check tracked Python files for syntax errors, tracked Markdown tables for
 alignment, and the license declared in the root `pyproject.toml`. A missing
 file or license declaration produces `not_assessed` for the license check.
 
-[Copy the workflow](.github/workflows/quickstart.yml) · [Test run](https://github.com/Fuzzy-Technologies/1337-action/actions/runs/50900760576) · [1337](https://github.com/Fuzzy-Technologies/1337)
+[Action definition](action.yml) · [Test run](https://github.com/Fuzzy-Technologies/1337-action/actions/runs/50900760576) · [1337](https://github.com/Fuzzy-Technologies/1337)
 
 This action produces a standalone HTML report, SARIF 2.1.0 and JSON.
 It does not execute project code or assess vulnerabilities.
+
+Already have a job on Ubuntu? Add this step after checkout.
+
+```yaml
+- uses: Fuzzy-Technologies/1337-action@v1
+```
 
 ## Add the action
 
@@ -29,15 +35,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: Fuzzy-Technologies/1337-action@99fe8012e87ae9fa02d115ce0687fc75d5a9dc07
+      - uses: Fuzzy-Technologies/1337-action@v1
         id: quality
         with:
           version: '0.4.164'
           allowed-license: 'Apache-2.0'
 ```
 
-The example pins the tested **v1.0.0 candidate**. After publication, use
-`@v1` to follow v1 updates or `@v1.0.0` to select the first release.
+Use `@v1` for the major version or `@v1.0.0` to select the first release.
+The [acceptance workflow](.github/workflows/quickstart.yml) pins the tested implementation.
 The `version` input selects the quality tools independently of the action tag.
 Unsupported versions fail before creating a report.
 

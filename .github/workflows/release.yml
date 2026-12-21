@@ -1,0 +1,91 @@
+name: Publish repository quality action
+
+on:
+  push:
+    branches: [master]
+    paths: [VERSION]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-1337-action
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'Fuzzy-Technologies/1337-action' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Verify the promoted version and the eight required checks
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(cat VERSION)" = '1.0.0'
+          test "$(git log -1 --format=%s)" = 'Release 1337 Repository Quality v1.0.0'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/master" --jq .commit.sha)" = "$GITHUB_SHA"
+          test -s docs/releases/v1.0.0.md
+          checks=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" \
+            --jq '.check_runs[] | select(.app.slug == "github-actions" and .conclusion == "success") | .name')
+          for name in 'quality' 'quality / quality' 'Python 3.13 unit tests' 'Consumer (clean)' \
+            'Consumer (findings-by-default)' 'Consumer (fail-on-findings)' \
+            'Consumer (table-and-license)' 'Consumer (unavailable-version)'; do
+            grep -Fxq "$name" <<< "$checks" || { echo "Missing successful check: $name" >&2; exit 1; }
+          done
+
+      - name: Publish the approved version without replacing an existing tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          refs=$(gh api "$api/git/matching-refs/tags/v1")
+          for tag in v1.0.0 v1; do
+            sha=$(jq -r --arg ref "refs/tags/$tag" '.[] | select(.ref == $ref) | .object.sha' <<< "$refs")
+            if [[ -n "$sha" && "$sha" != "$GITHUB_SHA" ]]; then
+              echo "Refusing to replace $tag." >&2
+              exit 1
+            fi
+          done
+          if ! gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create v1.0.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title '1337 Repository Quality v1.0.0' --notes-file docs/releases/v1.0.0.md
+          fi
+          test "$(gh api "$api/git/ref/tags/v1.0.0" --jq .object.sha)" = "$GITHUB_SHA"
+          if ! jq -e 'any(.[]; .ref == "refs/tags/v1")' <<< "$refs" >/dev/null; then
+            gh api "$api/git/refs" -f ref=refs/tags/v1 -f sha="$GITHUB_SHA" --silent
+          fi
+          test "$(gh api "$api/git/ref/tags/v1" --jq .object.sha)" = "$GITHUB_SHA"
+
+  consumer:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: Fuzzy-Technologies/1337-action@v1
+        id: quality
+        with:
+          version: '0.4.164'
+          allowed-license: 'Apache-2.0'
+      - name: Verify the released action produced the expected artifact
+        shell: bash
+        env:
+          COUNT: ${{ steps.quality.outputs.findings-count }}
+          ARTIFACT_ID: ${{ steps.quality.outputs.artifact-id }}
+        run: |
+          test "$COUNT" = 0
+          test -n "$ARTIFACT_ID"
