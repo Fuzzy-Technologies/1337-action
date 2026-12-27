@@ -1,6 +1,26 @@
-# 1337 Repository Quality Changelog
+# 1337 Code Pulse Changelog
 
 # Major 1
+
+## Minor 1.1
+
+### Patch 0 — v1.1.0 — 2026-12-27
+
+#### Digest
+
+1337 Code Pulse opens the interactive report directly from the run summary.
+
+#### Added
+
+- Retain a standalone HTML artifact alongside the original three-file ZIP.
+- Add seven Ruff rules, configurable McCabe complexity, duplicate function
+  locations and redacted checks for possible embedded secrets.
+- Verify report downloads and opt-in SARIF processing in CI.
+
+#### Changed
+
+- Default to quality source 0.4.166. Explicit 0.4.164 keeps the original checks.
+- Use 1337 Code Pulse in reports and the `1337-code-pulse` Code Scanning category.
 
 ## Minor 1.0
 

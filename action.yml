@@ -1,15 +1,19 @@
-name: 1337 Repository Quality
-description: Check Python syntax, Markdown tables and license metadata. Download HTML, SARIF and JSON together.
+name: 1337 Code Pulse
+description: Review Python quality, complexity, duplicate functions, possible secrets, Markdown and licenses in HTML, SARIF and JSON.
 author: Fuzzy Technologies
 branding:
-  icon: check-circle
+  icon: activity
   color: purple
 
 inputs:
   version:
     description: Exact repository quality source version (independent of the action tag)
     required: false
-    default: '0.4.164'
+    default: '0.4.166'
+  max-complexity:
+    description: Maximum McCabe complexity for Python functions (1 to 100, source 0.4.166)
+    required: false
+    default: '10'
   allowed-license:
     description: One SPDX license identifier allowed for the root pyproject.toml
     required: false
@@ -36,6 +40,15 @@ outputs:
   artifact-url:
     description: GitHub artifact download link
     value: ${{ steps.reports.outputs.artifact-url }}
+  html-url:
+    description: Direct GitHub link to the standalone HTML artifact
+    value: ${{ steps.preview.outputs.artifact-url }}
+  html-artifact-id:
+    description: Standalone HTML artifact identifier
+    value: ${{ steps.preview.outputs.artifact-id }}
+  html-artifact-name:
+    description: Unique HTML artifact name
+    value: ${{ steps.quality.outputs.preview_name }}
   sarif-file:
     description: Absolute path to the local SARIF report
     value: ${{ steps.quality.outputs.sarif }}
@@ -51,14 +64,25 @@ runs:
       shell: bash
       env:
         VERSION: ${{ inputs.version }}
+        MAX_COMPLEXITY: ${{ inputs.max-complexity }}
         FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
         UPLOAD_SARIF: ${{ inputs.upload-sarif }}
       run: |
         set -euo pipefail
-        if [[ "$VERSION" != '0.4.164' ]]; then
-          echo '::error::Unsupported quality tools version. Use 0.4.164.'
+        case "$VERSION" in
+          0.4.166) revision=4663546b7a1401b96168f471e114f562db721ace ;;
+          0.4.164) revision=f4f438b4e1a62ef89652ea4a790e5b855b421114 ;;
+          *) echo '::error::Unsupported quality tools version. Use 0.4.166 or 0.4.164.'; exit 2 ;;
+        esac
+        if [[ ! "$MAX_COMPLEXITY" =~ ^([1-9][0-9]?|100)$ ]]; then
+          echo '::error::Use a max-complexity value between 1 and 100.'
           exit 2
         fi
+        if [[ "$VERSION" == 0.4.164 && "$MAX_COMPLEXITY" != 10 ]]; then
+          echo '::error::A custom complexity limit requires 0.4.166.'
+          exit 2
+        fi
+        echo "revision=$revision" >> "$GITHUB_OUTPUT"
         for flag in "$FAIL_ON_FINDINGS" "$UPLOAD_SARIF"; do
           if [[ "$flag" != true && "$flag" != false ]]; then
             echo '::error::Use true or false for fail-on-findings and upload-sarif.'
@@ -73,13 +97,14 @@ runs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: Fuzzy-Technologies/1337
-        ref: f4f438b4e1a62ef89652ea4a790e5b855b421114
+        ref: ${{ steps.setup.outputs.revision }}
         path: ${{ steps.setup.outputs.path }}
         persist-credentials: false
         sparse-checkout-cone-mode: false
         sparse-checkout: |
           /CHANGELOG.md
           /tools/repository_quality.py
+          /tools/code_pulse.py
           /tools/markdown_tables.py
           /src/fuzzy1337/__init__.py
           /src/fuzzy1337/adapters/__init__.py
@@ -94,11 +119,27 @@ runs:
       with:
         python-version: "3.13"
 
+    - name: Install pinned Ruff outside the checked repository
+      if: inputs.version == '0.4.166'
+      shell: bash
+      id: lint
+      run: |
+        set -euo pipefail
+        cd "$RUNNER_TEMP"
+        env_dir=$(mktemp -d "$RUNNER_TEMP/pulse-ruff-XXXXXXXXXX")
+        python -I -m venv "$env_dir"
+        "$env_dir/bin/python" -I -m pip --isolated install --disable-pip-version-check \
+          --no-deps --only-binary=:all: --require-hashes -r "$GITHUB_ACTION_PATH/requirements.txt"
+        test "$("$env_dir/bin/ruff" --version)" = 'ruff 0.17.6'
+        echo "ruff=$env_dir/bin/ruff" >> "$GITHUB_OUTPUT"
+
     - name: Read tracked files and prepare reports
       id: quality
       shell: bash
       env:
         TOOLS: ${{ steps.setup.outputs.path }}
+        PULSE_RUFF: ${{ steps.lint.outputs.ruff }}
+        MAX_COMPLEXITY: ${{ inputs.max-complexity }}
         ALLOWED_LICENSE: ${{ inputs.allowed-license }}
         QUALITY_VERSION: ${{ inputs.version }}
         ACTION_REF: ${{ github.action_ref }}
@@ -112,12 +153,35 @@ runs:
         path: ${{ steps.quality.outputs.directory }}
         if-no-files-found: error
 
+    - name: Attach the 1337 Code Pulse browser report
+      id: preview
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        path: ${{ steps.quality.outputs.preview }}
+        archive: false
+        if-no-files-found: error
+
+    - name: Show 1337 Code Pulse in the run summary
+      shell: bash
+      env:
+        HTML_URL: ${{ steps.preview.outputs.artifact-url }}
+        ZIP_URL: ${{ steps.reports.outputs.artifact-url }}
+        SUMMARY: ${{ steps.quality.outputs.summary }}
+      run: |
+        set -euo pipefail
+        test -n "$HTML_URL" && test -n "$ZIP_URL" || exit 2
+        {
+          printf '## 1337 Code Pulse\n\n'
+          printf '**[Open HTML report](%s)** · [Download HTML, SARIF and JSON](%s)\n\n' "$HTML_URL" "$ZIP_URL"
+          cat "$SUMMARY"
+        } >> "$GITHUB_STEP_SUMMARY"
+
     - name: Send this quality report to GitHub Code Scanning
       if: inputs.upload-sarif == 'true'
       uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
       with:
         sarif_file: ${{ steps.quality.outputs.sarif }}
-        category: 1337-repository-quality
+        category: 1337-code-pulse
         wait-for-processing: true
 
     - name: Apply the requested quality policy

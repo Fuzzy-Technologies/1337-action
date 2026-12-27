@@ -1,4 +1,4 @@
-name: 1337 repository quality
+name: 1337 Code Pulse · Reusable workflow
 on: [pull_request]
 
 permissions:

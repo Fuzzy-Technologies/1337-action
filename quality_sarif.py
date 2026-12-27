@@ -11,6 +11,18 @@ _RULES = {
     "markdown-table": "Markdown table alignment needs correction.",
     "project-license": "The declared project license must satisfy the configured SPDX policy.",
 }
+_PULSE_RULES = {
+    "ruff-F401": "Remove the unused import or explicitly export it.",
+    "ruff-F811": "Remove the redefinition of an unused name.",
+    "ruff-F821": "Define the referenced name before using it.",
+    "ruff-F841": "Remove or use the unused local variable.",
+    "ruff-B006": "Create a fresh mutable value inside the function.",
+    "ruff-B008": "Avoid calling a function in a default argument.",
+    "ruff-B023": "Bind the loop variable explicitly in this closure.",
+    "python-complexity": "Simplify branching or extract a smaller function.",
+    "python-duplicate": "Review this repeated function body and the linked original.",
+    "possible-secret": "Review the possible embedded secret privately. Rotate it if genuine.",
+}
 _LICENSE_MESSAGES: dict[str, dict[str, str | None]] = {
     "allow": {"explicit-policy": None},
     "deny": {"explicit-policy": "The declared project license is denied by the SPDX policy."},
@@ -82,32 +94,10 @@ def _IssueList(section: object) -> tuple[int, list[object]]:
     return checked, issues
 
 
-def BuildSarif(report: dict[str, object], version: str) -> dict[str, object]:
-    """Convert a complete quality report and reject malformed or contradictory data."""
-
-    if not isinstance(version, str) or not version.strip() or not version.isprintable():
-        raise ValueError("Invalid repository quality tool version.")
-
-    if not isinstance(report, dict) or report.keys() != {"status", "license", "markdown", "python"}:
-        raise ValueError("Invalid repository quality report shape.")
-
-    license_result = report["license"]
-
-    if not isinstance(license_result, dict) or license_result.keys() != {"status", "reason"}:
-        raise ValueError("Invalid project license decision.")
-
-    status, reason = license_result["status"], license_result["reason"]
-
-    if not isinstance(status, str) or not isinstance(reason, str) or (
-        reason not in _LICENSE_MESSAGES.get(status, {})
-    ):
-        raise ValueError("Invalid project license status or reason.")
-
-    python_count, python_issues = _IssueList(report["python"])
-    markdown_count, markdown_issues = _IssueList(report["markdown"])
-
-    if not (python_count or markdown_count) and status == "not_assessed":
-        raise ValueError("Repository quality report has no assessed inputs.")
+def _BaseResults(
+    python_issues: list[object], markdown_issues: list[object], license_message: str | None,
+) -> list[dict[str, object]]:
+    """Resolve the original three checks into locations."""
 
     results = []
     seen_uris = set()
@@ -133,24 +123,149 @@ def BuildSarif(report: dict[str, object], version: str) -> dict[str, object]:
         seen_uris.add(uri)
         results.append(_Result("markdown-table", uri))
 
-    license_message = _LICENSE_MESSAGES[status][reason]
-
     if license_message:
         results.append(_Result("project-license", "pyproject.toml", message=license_message))
 
+    return results
+
+
+def _Line(value: object) -> int:
+    """Only accept positive one-based line numbers."""
+
+    if type(value) is not int or value < 1:
+        raise ValueError("Invalid source line.")
+
+    return value
+
+
+def _PulseResult(issue: object, limit: int) -> dict[str, object]:
+    """Accept only the closed metadata contract. Never forward a source diagnostic."""
+
+    keys = {"path", "line", "rule", "related", "related_line", "value"}
+
+    if not isinstance(issue, dict) or issue.keys() != keys:
+        raise ValueError("Unexpected Code Pulse finding fields.")
+
+    rule = issue["rule"]
+
+    if not isinstance(rule, str) or rule not in _PULSE_RULES:
+        raise ValueError("Unexpected Code Pulse rule.")
+
+    uri = _ArtifactUri(issue["path"], "" if rule == "possible-secret" else ".py")
+    line = _Line(issue["line"])
+    score = issue["value"]
+    message = _PULSE_RULES[rule]
+
+    if rule == "python-complexity":
+        if type(score) is not int or score <= limit:
+            raise ValueError("Invalid complexity score.")
+
+        message = f"McCabe complexity {score} exceeds {limit}. {message}"
+
+    elif score is not None:
+        raise ValueError("Unexpected metric.")
+
+    result = _Result(rule, uri, line=line, message=message)
+    result["level"] = "error" if rule in {"possible-secret", "ruff-F821"} else "warning"
+
+    if rule == "python-duplicate":
+        original = _ArtifactUri(issue["related"], ".py")
+        start = _Line(issue["related_line"])
+
+        if (original, start) == (uri, line):
+            raise ValueError("Duplicate refers to itself.")
+
+        result["relatedLocations"] = [{
+            "id": 1, "message": {"text": "First occurrence"},
+            "physicalLocation": {
+                "artifactLocation": {"uri": original}, "region": {"startLine": start},
+            },
+        }]
+
+    elif issue["related"] is not None or issue["related_line"] is not None:
+        raise ValueError("Unexpected related location.")
+
+    return result
+
+
+def _PulseResults(section: object, python_count: int) -> tuple[int, list[dict[str, object]]]:
+    """Verify coverage and the threshold before accepting any additional findings."""
+
+    if not isinstance(section, dict) or section.keys() != {"checked", "issues", "max_complexity"}:
+        raise ValueError("Invalid Code Pulse report.")
+
+    checked, limit, issues = section["checked"], section["max_complexity"], section["issues"]
+
+    if type(checked) is not int or checked < python_count or type(limit) is not int or not 1 <= limit <= 100:
+        raise ValueError("Invalid Code Pulse metrics.")
+
+    if not isinstance(issues, list) or (not checked and issues):
+        raise ValueError("Invalid Code Pulse issues.")
+
+    results = [_PulseResult(issue, limit) for issue in issues]
+
+    if not python_count and any(item["ruleId"] != "possible-secret" for item in results):
+        raise ValueError("Python finding without Python coverage.")
+
+    return checked, results
+
+
+def _License(section: object) -> tuple[str, str | None]:
+    """Select a human message only for a recognized policy decision."""
+
+    if not isinstance(section, dict) or section.keys() != {"status", "reason"}:
+        raise ValueError("Invalid project license decision.")
+
+    status, reason = section["status"], section["reason"]
+
+    if not isinstance(status, str) or not isinstance(reason, str) or (
+        reason not in _LICENSE_MESSAGES.get(status, {})
+    ):
+        raise ValueError("Invalid project license status or reason.")
+
+    return status, _LICENSE_MESSAGES[status][reason]
+
+
+def BuildSarif(report: dict[str, object], version: str) -> dict[str, object]:
+    """Convert either supported source report to SARIF without source snippets."""
+
+    if not isinstance(version, str) or not version.strip() or not version.isprintable():
+        raise ValueError("Invalid version.")
+
+    base = {"status", "license", "markdown", "python"}
+
+    if not isinstance(report, dict) or report.keys() not in (base, base | {"pulse"}):
+        raise ValueError("Invalid report shape.")
+
+    status, license_message = _License(report["license"])
+    python_count, python_issues = _IssueList(report["python"])
+    markdown_count, markdown_issues = _IssueList(report["markdown"])
+    results = _BaseResults(python_issues, markdown_issues, license_message)
+    rules = _RULES.copy()
+    checked = python_count
+
+    if "pulse" in report:
+        checked, extra = _PulseResults(report["pulse"], python_count)
+        results.extend(extra)
+        rules.update(_PULSE_RULES)
+
+    if not (checked or markdown_count) and status == "not_assessed":
+        raise ValueError("No assessed inputs.")
+
     if report["status"] != ("fail" if results else "pass"):
-        raise ValueError("Repository quality status contradicts its results.")
+        raise ValueError("Report status contradicts its results.")
 
     return {
         "$schema": _SCHEMA,
         "version": "2.1.0",
         "runs": [{
             "tool": {"driver": {
-                "name": "1337 repository quality",
+                "name": "1337 Code Pulse",
                 "version": version,
+                "informationUri": "https://github.com/Fuzzy-Technologies/1337-action",
                 "rules": [
                     {"id": rule_id, "shortDescription": {"text": description}}
-                    for rule_id, description in _RULES.items()
+                    for rule_id, description in rules.items()
                 ],
             }},
             "columnKind": "unicodeCodePoints",

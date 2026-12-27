@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -21,9 +22,11 @@ if __name__ == "__main__":
 from quality_html import BuildHtml
 from quality_sarif import BuildSarif
 
-TOOLS_REVISION = "f4f438b4e1a62ef89652ea4a790e5b855b421114"
-TOOLS_VERSION = "0.4.164"
-ACTION_VERSION = "1.0.0"
+REVISIONS = {
+    "0.4.164": "f4f438b4e1a62ef89652ea4a790e5b855b421114",
+    "0.4.166": "4663546b7a1401b96168f471e114f562db721ace",
+}
+ACTION_VERSION = "1.1.0"
 
 
 def Revision(root: Path) -> str:
@@ -40,17 +43,18 @@ def Revision(root: Path) -> str:
 def VerifyTools(tools: Path, version: str) -> None:
     """Require the reviewed source snapshot and its declared patch version."""
 
-    if version != TOOLS_VERSION or tools.is_symlink() or Revision(tools) != TOOLS_REVISION:
+    if version not in REVISIONS or tools.is_symlink() or Revision(tools) != REVISIONS[version]:
         raise ValueError("Unexpected repository quality tools revision.")
 
     with (tools / "CHANGELOG.md").open(encoding="utf-8") as changelog:
         header = changelog.read(4096)
 
-    if f"### Patch 164 — v{version} —" not in header:
+    if f"### Patch {version.split('.')[-1]} — v{version} —" not in header:
         raise ValueError("Repository quality tools version mismatch.")
 
 
-def CheckProject(project: Path, tools: Path, output: Path, license_id: str) -> dict[str, Any]:
+def CheckProject(project: Path, tools: Path, output: Path, license_id: str,
+                 extra: tuple[str, ...] = ()) -> dict[str, Any]:
     """Separate completed checks from tool failures before reading the JSON."""
 
     if output.exists(follow_symlinks=False):
@@ -59,7 +63,7 @@ def CheckProject(project: Path, tools: Path, output: Path, license_id: str) -> d
     result = subprocess.run(
         [sys.executable, "-IS", str(tools / "tools/repository_quality.py"),
          "--project-root", str(project), "--output", str(output),
-         f"--allow-license={license_id}"],
+         f"--allow-license={license_id}", *extra],
         cwd=tools, check=False,
     )
 
@@ -74,13 +78,64 @@ def CheckProject(project: Path, tools: Path, output: Path, license_id: str) -> d
     return report
 
 
+def _Summary(report: dict, results: list, version: str) -> str:
+    """Publish counts only. Untrusted file names and code never reach job Markdown."""
+
+    counts = Counter(result["ruleId"] for result in results)
+    python_count = report["python"]["checked"]
+    markdown_count = report["markdown"]["checked"]
+    license_status = report["license"]["status"]
+    pulse = report.get("pulse")
+    ref = os.environ.get("ACTION_REF") or os.environ["GITHUB_SHA"]
+
+    if not re.fullmatch(r"[a-zA-Z0-9._/-]{1,128}", ref):
+        ref = "custom ref"
+
+    status = "🟠 Review findings" if results else "🟢 Passed"
+    noun = "finding" if len(results) == 1 else "findings"
+    lines = [
+        f"**{status}** · {len(results)} {noun} · {python_count} Python · {markdown_count} Markdown",
+        "", "| Check | Files or policy | Findings |", "| :--- | :--- | ---: |",
+        f"| Python syntax | {python_count} | {counts['python-syntax']} |",
+        f"| Markdown tables | {markdown_count} | {counts['markdown-table']} |",
+        f"| Project license | {license_status} | {counts['project-license']} |",
+    ]
+
+    if pulse:
+        ruff_count = sum(n for rule, n in counts.items() if rule.startswith("ruff-"))
+        lines.extend([
+            f"| Ruff | 7 rules | {ruff_count} |",
+            f"| Complexity | McCabe > {pulse['max_complexity']} | {counts['python-complexity']} |",
+            f"| Duplicate functions | Python | {counts['python-duplicate']} |",
+            f"| Possible secrets | {pulse['checked']} | {counts['possible-secret']} |",
+        ])
+
+    else:
+        lines.extend(["", "Legacy profile. Extended checks require source version 0.4.166."])
+
+    lines.extend(["", f"Action {ACTION_VERSION} (`{ref}`) · Quality tools {version}", ""])
+
+    return "\n".join(lines)
+
+
 def PrepareReports(project: Path, tools: Path, directory: Path) -> dict[str, str]:
     """Format the same checked results for users, CI and GitHub."""
 
     version = os.environ["QUALITY_VERSION"]
     VerifyTools(tools, version)
-    report = CheckProject(project, tools, directory / "1337-quality.json", os.environ["ALLOWED_LICENSE"])
-    sarif: dict[str, Any] = BuildSarif(report, version)
+    extra: tuple[str, ...] = ()
+
+    if version == "0.4.166":
+        extra = ("--code-pulse", "--ruff", os.environ["PULSE_RUFF"],
+                 "--max-complexity", os.environ["MAX_COMPLEXITY"])
+
+    report = CheckProject(project, tools, directory / "1337-quality.json",
+                          os.environ["ALLOWED_LICENSE"], extra)
+
+    if ("pulse" in report) != bool(extra):
+        raise ValueError("Incomplete Code Pulse report.")
+
+    sarif: dict[str, Any] = BuildSarif(report, ACTION_VERSION)
     count = len(sarif["runs"][0]["results"])
     revision = Revision(project) or os.environ["GITHUB_SHA"]
     html = BuildHtml(report, sarif, os.environ["GITHUB_REPOSITORY"], revision)
@@ -97,22 +152,18 @@ def PrepareReports(project: Path, tools: Path, directory: Path) -> dict[str, str
     with html_path.open("x", encoding="utf-8") as stream:
         stream.write(html)
 
-    action_ref = os.environ.get("ACTION_REF") or os.environ["GITHUB_SHA"]
+    # Keep the original three-file artifact and the single-file preview byte-identical.
+    preview = directory.with_suffix(".html")
+    preview.hardlink_to(html_path)
+    summary = directory.with_suffix(".md")
 
-    if not re.fullmatch(r"[a-zA-Z0-9._/-]{1,128}", action_ref):
-        action_ref = "custom ref"
-
-    with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a", encoding="utf-8") as summary:
-        print("## 1337 Repository Quality", file=summary)
-        print(f"Action {ACTION_VERSION} (`{action_ref}`) · Quality tools {version} · {count} issues\n", file=summary)
-        print(f"- Python · {report['python']['checked']} files", file=summary)
-        print(f"- Markdown · {report['markdown']['checked']} files", file=summary)
-        print(f"- Declared license · `{report['license']['status']}`", file=summary)
-        print(f"- Download `{directory.name}` and open `1337-quality.html`.", file=summary)
+    with summary.open("x", encoding="utf-8") as stream:
+        stream.write(_Summary(report, sarif["runs"][0]["results"], version))
 
     return {
         "count": str(count), "name": directory.name, "directory": str(directory),
-        "sarif": str(sarif_path), "html": str(html_path),
+        "sarif": str(sarif_path), "html": str(html_path), "preview": str(preview),
+        "preview_name": preview.name, "summary": str(summary),
     }
 
 

@@ -4,24 +4,32 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-  <title>Repository quality · $repository</title>
+  <meta http-equiv="x-dns-prefetch-control" content="off">
+  <title>1337 Code Pulse · $repository</title>
   <style>
     :root {
       color-scheme: light dark;
-      --background: light-dark(#f5f4fa, #101018);
-      --panel: light-dark(#fff, #191923);
-      --text: light-dark(#242134, #f1eef9);
-      --muted: light-dark(#5f5a70, #b2aec3);
-      --edge: light-dark(#dfdbea, #383348);
-      --purple: light-dark(#5833a1, #c8b3ff);
-      --purple-surface: light-dark(#eee7ff, #2d224a);
-      --green: light-dark(#16634c, #8ee6ba);
-      --green-surface: light-dark(#e1f4ec, #1a3b30);
-      --alert: light-dark(#882943, #ffacc0);
-      --alert-surface: light-dark(#fbe7ee, #422334);
-      --hero: light-dark(#f2eaff, #241a3f);
-      --hero-end: light-dark(#f0f8f2, #172b26);
-      --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+      --canvas: light-dark(#f5f6f7, #101215);
+      --paper: light-dark(#fff, #191b21);
+      --soft: light-dark(#f6f5f9, #21232b);
+      --ink: light-dark(#1c1926, #f8f6fc);
+      --muted: light-dark(#585363, #bcb7cc);
+      --line: light-dark(#dedbe5, #3b3948);
+      --control: light-dark(#8a8498, #837a97);
+      --violet: light-dark(#5928b6, #c8b0ff);
+      --violet-soft: light-dark(#efe8fc, #31264b);
+      --violet-bar: light-dark(#7445ca, #ac88fd);
+      --violet-quiet: light-dark(#9372c8, #9276c6);
+      --green: light-dark(#096147, #91edbb);
+      --green-soft: light-dark(#dff5e9, #1d3831);
+      --green-bar: light-dark(#228566, #68cea0);
+      --green-quiet: light-dark(#629582, #75a393);
+      --error: light-dark(#a32343, #ffacc0);
+      --error-soft: light-dark(#fae7ec, #412633);
+      --warning: light-dark(#784700, #fbd296);
+      --warning-soft: light-dark(#fdf1dd, #3e3022);
+      --shadow: light-dark(#2a154009, #0003);
+      --mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, monospace;
     }
     :root[data-theme="light"] { color-scheme: light; }
     :root[data-theme="dark"] { color-scheme: dark; }
@@ -29,162 +37,366 @@
     [hidden] { display: none !important; }
     body {
       margin: 0;
-      color: var(--text);
-      background: var(--background);
+      color: var(--ink);
+      background: var(--canvas);
       font: 1rem/1.5 system-ui, sans-serif;
     }
-    a { color: var(--purple); text-underline-offset: .2em; }
+    a { color: var(--violet); text-underline-offset: .22em; }
     a:hover { text-decoration-thickness: .14em; }
-    :focus-visible { outline: 3px solid var(--purple); outline-offset: 3px; }
-    code { font: .88em/1.5 var(--mono); }
-    .shell { max-width: 76rem; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 3rem); }
-    .top, .brand, .heading, .revision, .finding-heading, .location, .filters {
+    :focus-visible { outline: 3px solid var(--violet); outline-offset: 3px; }
+    code { font: .88em/1.45 var(--mono); }
+    h1, h2, h3, p, dl, dd { margin: 0; }
+    h2 { font-size: 1.25rem; line-height: 1.25; letter-spacing: -.025em; }
+    h3 { font-size: 1rem; line-height: 1.35; }
+    .shell { max-width: 77rem; margin-inline: auto; padding-inline: clamp(1rem, 3.6vw, 3rem); }
+    .top, .brand, .revision, .status, .section-heading, .finding-heading,
+    .severity-summary, .category-label, .original {
       display: flex;
       align-items: center;
-      gap: .75rem;
       flex-wrap: wrap;
+      gap: .55rem;
     }
-    .top { min-height: 5rem; justify-content: space-between; }
-    .brand { color: var(--text); font-weight: 700; text-decoration: none; }
+    .top {
+      min-height: 4.65rem;
+      justify-content: space-between;
+      padding-block: .6rem;
+    }
+    .brand {
+      gap: .65rem;
+      color: var(--ink);
+      font-size: .9rem;
+      font-weight: 720;
+      text-decoration: none;
+    }
     .brand:hover, .revision a:hover { text-decoration: underline; }
     .mark {
-      border: 1px solid var(--edge);
-      border-radius: .55rem;
-      padding: .3rem .55rem;
-      color: var(--purple);
-      background: var(--purple-surface);
-      font: 700 .88rem/1.3 var(--mono);
+      padding: .38rem .5rem;
+      border-radius: .35rem;
+      background: var(--green-soft);
+      color: var(--green);
+      font: 800 .85rem/1.35 var(--mono);
+      letter-spacing: -.045em;
     }
     button, select, input {
-      min-height: 2.55rem;
-      border: 1px solid var(--edge);
-      border-radius: .55rem;
-      color: var(--text);
-      background: var(--panel);
+      min-height: 2.75rem;
+      min-width: 0;
+      border: 1px solid var(--control);
+      border-radius: .5rem;
+      color: var(--ink);
+      background: var(--paper);
+      padding: .45rem .7rem;
       font: inherit;
-      padding: .38rem .75rem;
     }
     button { cursor: pointer; }
-    button:hover { border-color: var(--purple); }
+    button:hover, select:hover { border-color: var(--violet); }
+    .theme { font-size: .875rem; font-weight: 650; }
+    .theme-icon { margin-inline-end: .3rem; color: var(--violet); }
     .hero {
-      padding: clamp(1.25rem, 3.3vw, 2.4rem);
-      border: 1px solid var(--edge);
-      border-radius: 1.4rem;
-      background: linear-gradient(120deg, var(--hero), var(--panel) 54%, var(--hero-end));
-    }
-    .revision { gap: .6rem 1rem; }
-    .revision a { color: var(--purple); font-weight: 600; overflow-wrap: anywhere; }
-    .revision code {
-      background: var(--panel);
-      border: 1px solid var(--edge);
-      border-radius: .5rem;
-      padding: .2rem .55rem;
-    }
-    h1 { margin: .5rem 0 .45rem; font-size: clamp(1.85rem, 5vw, 3.55rem); line-height: 1.03; letter-spacing: -.06em; }
-    .status { display: inline-flex; gap: .5rem; align-items: center; padding: .3rem .7rem; border-radius: 2rem; font-size: .85rem; font-weight: 700; }
-    .status::before { content: ""; width: .48rem; height: .48rem; border-radius: 50%; background: currentColor; }
-    .pass { color: var(--green); background: var(--green-surface); }
-    .fail { color: var(--alert); background: var(--alert-surface); }
-    .hero p { color: var(--muted); margin: .45rem 0 0; }
-    .metrics {
-      margin: 1rem 0 clamp(1.5rem, 3vw, 2.4rem);
+      position: relative;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-      gap: .75rem;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: clamp(1rem, 3vw, 2rem);
+      padding: clamp(1.25rem, 3.6vw, 2.75rem);
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      background: linear-gradient(110deg, var(--paper) 40%, var(--violet-soft));
+      box-shadow: 0 .25rem 1rem var(--shadow);
     }
-    .metric { background: var(--panel); border: 1px solid var(--edge); border-radius: .9rem; padding: 1rem; }
-    .metric dt { color: var(--muted); font-size: .9rem; font-weight: 650; }
-    .metric dd { margin: .3rem 0 0; }
-    .metric strong { display: block; font-size: clamp(1.55rem, 3.1vw, 2.15rem); line-height: 1.14; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
-    .metric span { display: block; color: var(--muted); font-size: .85rem; margin-top: .33rem; }
-    .metric:first-child strong { color: var(--purple); }
-    .heading { justify-content: space-between; margin-block-end: 1rem; }
-    h2 { margin: 0; font-size: 1.45rem; letter-spacing: -.035em; }
-    .filters { justify-content: flex-start; gap: .5rem; }
-    .filters label { color: var(--muted); font-size: .85rem; }
-    .filters input { width: min(14rem, 100%); }
+    .hero::before {
+      position: absolute;
+      inset: -1px 1.05rem auto;
+      block-size: 3px;
+      border-radius: 0 0 .25rem .25rem;
+      background: linear-gradient(90deg, var(--green-bar), var(--violet-bar));
+      content: "";
+    }
+    h1 {
+      font-size: clamp(2.15rem, 6.1vw, 4.6rem);
+      font-weight: 780;
+      line-height: 1.03;
+      letter-spacing: -.065em;
+    }
+    .revision { gap: .55rem .85rem; margin-block-start: .85rem; font-family: var(--mono); }
+    .revision a {
+      color: var(--ink);
+      overflow-wrap: anywhere;
+      font-size: .88rem;
+      font-weight: 620;
+      text-decoration: none;
+    }
+    .revision a:first-child { color: var(--violet); }
+    .revision .commit {
+      padding: .16rem .45rem;
+      border: 1px solid var(--line);
+      border-radius: .35rem;
+      background: var(--paper);
+    }
+    .verdict {
+      justify-self: start;
+      min-inline-size: 10.75rem;
+      padding: .75rem .85rem;
+      border: 1px solid var(--line);
+      border-radius: .65rem;
+      background: var(--paper);
+    }
+    .verdict p {
+      margin-block-end: .3rem;
+      color: var(--muted);
+      font-size: .79rem;
+      font-weight: 650;
+    }
+    .status, .severity {
+      display: inline-flex;
+      width: fit-content;
+      padding: .22rem .55rem;
+      border-radius: .35rem;
+      font-size: .8rem;
+      font-weight: 720;
+    }
+    .status { flex-wrap: nowrap; gap: .45rem; }
+    .status::before {
+      width: .48rem;
+      height: .48rem;
+      flex: none;
+      border-radius: 50%;
+      background: currentColor;
+      content: "";
+    }
+    .pass { color: var(--green); background: var(--green-soft); }
+    .fail, .error { color: var(--error); background: var(--error-soft); }
+    .warning { color: var(--warning); background: var(--warning-soft); }
+    .overview {
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+      gap: clamp(.85rem, 2vw, 1.25rem);
+      margin-block: clamp(.85rem, 2vw, 1.25rem) 2rem;
+    }
+    .panel, .finding, .empty {
+      border: 1px solid var(--line);
+      border-radius: .85rem;
+      background: var(--paper);
+    }
+    .panel { padding: clamp(1rem, 2.3vw, 1.5rem); box-shadow: 0 .2rem .75rem var(--shadow); }
+    .section-heading { justify-content: space-between; }
+    .overview-count {
+      color: var(--violet);
+      font: 750 1.5rem/1.1 var(--mono);
+      letter-spacing: -.06em;
+    }
+    .coverage-total { color: var(--green); }
+    .overview-count small { color: var(--muted); font: 650 .8rem/1.3 system-ui, sans-serif; letter-spacing: 0; }
+    .severity-summary { margin-block-start: .75rem; }
+    .categories, .finding-list {
+      list-style: none;
+      display: grid;
+      margin: 0;
+      padding: 0;
+    }
+    .categories { gap: .65rem; margin-block-start: 1.05rem; }
+    .category-label {
+      justify-content: space-between;
+      color: var(--ink);
+      font-size: .875rem;
+      font-weight: 620;
+    }
+    .category-label strong { color: var(--muted); font: 750 .85rem/1.2 var(--mono); }
+    .bar {
+      display: block;
+      block-size: .35rem;
+      margin-block-start: .28rem;
+      border-radius: .3rem;
+      background: var(--soft);
+    }
+    .bar > span {
+      display: block;
+      min-inline-size: 2px;
+      block-size: 100%;
+      border-radius: inherit;
+      background: var(--violet-bar);
+    }
+    [data-category="maintainability"] .bar > span { background: var(--green-bar); }
+    [data-category="documentation"] .bar > span { background: var(--violet-quiet); }
+    [data-category="license"] .bar > span { background: var(--green-quiet); }
+    [data-category="secrets"] .bar > span { background: var(--error); }
+    .metrics { margin-block-start: .65rem; }
+    .metric {
+      display: grid;
+      grid-template-columns: minmax(max-content, 1fr) minmax(0, 2fr);
+      gap: .7rem;
+      align-items: baseline;
+      padding-block: .46rem;
+      border-bottom: 1px solid var(--line);
+      font-size: .875rem;
+    }
+    .metric:last-child { padding-bottom: 0; border-bottom: 0; }
+    .metric dt { font-weight: 620; }
+    .metric dd { overflow-wrap: anywhere; text-align: end; }
+    .metric strong { font-variant-numeric: tabular-nums; }
+    .metric span { display: block; color: var(--muted); font-size: .8rem; }
+    .filters {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
+      gap: .7rem;
+      margin-block: 0 .8rem;
+      padding: .85rem;
+      border: 1px solid var(--line);
+      border-radius: .75rem;
+      background: var(--soft);
+    }
+    .filter { display: grid; min-width: 0; gap: .24rem; }
+    .filter label { color: var(--muted); font-size: .84rem; font-weight: 700; }
+    .filters input, .filters select { width: 100%; font-size: .9rem; font-weight: 450; text-overflow: ellipsis; }
     .filters input::placeholder { color: var(--muted); opacity: 1; }
-    .count { color: var(--muted); font-size: .88rem; margin: .0rem 0 .65rem; }
-    .finding-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
-    .finding, .empty { border: 1px solid var(--edge); border-radius: .9rem; background: var(--panel); padding: 1rem 1.2rem; }
-    .finding { border-inline-start: .25rem solid var(--purple); }
-    .finding-heading { gap: .5rem; }
-    .rule { color: var(--purple); background: var(--purple-surface); border-radius: .3rem; padding: .1rem .37rem; }
-    .finding p { color: var(--muted); margin: .45rem 0; }
-    .location { width: fit-content; gap: .45rem; flex-wrap: nowrap; overflow-wrap: anywhere; font: .88rem/1.4 var(--mono); }
-    .empty { margin: 0; color: var(--muted); }
-    footer { border-top: 1px solid var(--edge); margin-block: 2.5rem 0; padding-block: 1.2rem 1.6rem; color: var(--muted); font-size: .86rem; }
-    footer p { margin: 0; max-width: 68ch; }
-    @media (max-width: 34rem) {
-      .top { min-height: 4.25rem; }
-      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
-      .metric { padding: .8rem; overflow-wrap: anywhere; }
-      .metric:last-child { grid-column: 1 / -1; }
-      .filters { width: 100%; }
-      .filters label:first-child { flex-basis: 100%; }
+    .findings-heading { margin-block-end: .75rem; }
+    .count { color: var(--muted); font-size: .88rem; }
+    .finding-list { gap: .6rem; }
+    .finding, .empty { padding: .9rem clamp(.85rem, 2vw, 1.16rem); }
+    .finding {
+      border-inline-start: .25rem solid var(--violet-bar);
+      overflow-wrap: anywhere;
+    }
+    .finding[data-level="error"] { border-inline-start-color: var(--error); }
+    .finding-heading { gap: .28rem .55rem; }
+    .rule { color: var(--violet); background: var(--violet-soft); border-radius: .3rem; padding: .12rem .38rem; }
+    .finding p { color: var(--muted); margin-block: .32rem .42rem; }
+    .location {
+      display: inline;
+      overflow-wrap: anywhere;
+      font: .875rem/1.5 var(--mono);
+    }
+    .location span { margin-inline-start: .3rem; }
+    .original { gap: .1rem .5rem; margin-block-start: .3rem; color: var(--muted); font-size: .85rem; }
+    .original a { min-inline-size: 0; }
+    .empty { color: var(--muted); }
+    footer {
+      border-top: 1px solid var(--line);
+      margin-block-start: 2.2rem;
+      padding-block: 1rem 1.5rem;
+      color: var(--muted);
+      font-size: .85rem;
+    }
+    footer p { max-width: 76ch; }
+    @media (max-width: 48rem) {
+      .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 40rem) {
+      .top { min-height: 4rem; }
+      .hero, .overview { grid-template-columns: minmax(0, 1fr); }
+      .verdict { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .85rem; }
+      .verdict p { margin: 0; }
+      .overview { margin-block-end: 1.6rem; }
+      .filters input, .filters select { font-size: 1rem; }
+    }
+    @media (max-width: 23rem) {
+      .brand { gap: .45rem; font-size: .84rem; }
+      .theme { padding-inline: .5rem; font-size: .84rem; }
+      .theme-icon { display: none; }
+      .filters { grid-template-columns: minmax(0, 1fr); }
+    }
+    @media (forced-colors: active) {
+      .bar { border: 1px solid GrayText; }
+      .bar > span { background: Highlight; forced-color-adjust: none; }
+      .status, .severity { border: 1px solid GrayText; }
     }
   </style>
 </head>
 <body>
   <div class="shell">
     <header class="top">
-      <a class="brand" href="https://fuzzy-technologies.com"><span class="mark">1337</span> Fuzzy Technologies</a>
-      <button id="theme" type="button" hidden>Toggle color theme</button>
+      <a class="brand" href="https://fuzzy-technologies.com"><span class="mark" aria-hidden="true">1337</span>Fuzzy Technologies</a>
+      <button id="theme" class="theme" type="button" hidden><span id="theme-icon" class="theme-icon" aria-hidden="true"></span><span id="theme-label"></span></button>
     </header>
     <main>
       <section class="hero" aria-labelledby="report-title">
-        <div class="revision">
-          <a href="$repository_url">$repository</a>
-          <a href="$repository_url/commit/$revision" aria-label="GitHub commit $revision"><code>$short_revision</code></a>
-        </div>
-        <h1 id="report-title">Repository quality</h1>
-        <span class="status $status_class">$status</span>
-        <p>Python syntax, Markdown table alignment, and declared license policy.</p>
-      </section>
-      <dl class="metrics" aria-label="Report summary">
-        <div class="metric"><dt>Findings</dt><dd><strong>$finding_count</strong><span>Across the covered checks</span></dd></div>
-        <div class="metric"><dt>Tracked files</dt><dd><strong>$total_count</strong><span>Python and Markdown combined</span></dd></div>
-        <div class="metric"><dt>Python files</dt><dd><strong>$python_count</strong><span>$python_description</span></dd></div>
-        <div class="metric"><dt>Markdown files</dt><dd><strong>$markdown_count</strong><span>$markdown_description</span></dd></div>
-        <div class="metric"><dt>Project license</dt><dd><strong>$license_label</strong><span>$license_reason</span></dd></div>
-      </dl>
-      <section aria-labelledby="findings-title">
-        <div class="heading">
-          <h2 id="findings-title">Findings</h2>
-          <div class="filters" id="filters" hidden>
-            <label for="search">Search</label>
-            <input id="search" type="search" placeholder="Path or message">
-            <label for="rule">Rule</label>
-            <select id="rule"><option value="">All rules</option>$rule_options</select>
+        <div>
+          <h1 id="report-title">1337 Code Pulse</h1>
+          <div class="revision">
+            <a href="$repository_url">$repository</a>
+            <a class="commit" href="$repository_url/commit/$revision" aria-label="GitHub commit $revision"><code>$short_revision</code></a>
           </div>
         </div>
-        <p class="count" id="result-count" role="status">$finding_summary</p>
-        <ul class="finding-list" id="finding-list">$findings</ul>
+        <div class="verdict">
+          <p>Run status</p>
+          <span class="status $status_class">$status</span>
+        </div>
+      </section>
+      <div class="overview">
+        <section class="panel" aria-labelledby="overview-title">
+          <div class="section-heading">
+            <h2 id="overview-title">Findings by category</h2>
+            <p class="overview-count"><strong>$finding_count</strong> <small>total</small></p>
+          </div>
+          <div $overview_visibility>
+            <div class="severity-summary">$severity_summary</div>
+            <ul class="categories" role="list">$category_summary</ul>
+          </div>
+        </section>
+        <section class="panel" aria-labelledby="coverage-title">
+          <div class="section-heading">
+            <h2 id="coverage-title">Check coverage</h2>
+            <p class="overview-count coverage-total"><strong>$total_count</strong> <small>tracked files checked</small></p>
+          </div>
+          <dl class="metrics">$metrics</dl>
+        </section>
+      </div>
+      <section aria-labelledby="findings-title">
+        <div class="section-heading findings-heading">
+          <h2 id="findings-title">Findings</h2>
+          <p class="count" id="result-count" role="status">$finding_summary</p>
+        </div>
+        <div class="filters" id="filters" role="group" aria-label="Filter findings" hidden>
+          <div class="filter">
+            <label for="search">Search</label>
+            <input id="search" type="search" placeholder="Path or message" autocomplete="off">
+          </div>
+          <div class="filter">
+            <label for="category">Category</label>
+            <select id="category" data-filter="category"><option value="">All categories</option>$category_options</select>
+          </div>
+          <div class="filter">
+            <label for="level">Severity</label>
+            <select id="level" data-filter="level"><option value="">All severities</option>$level_options</select>
+          </div>
+          <div class="filter">
+            <label for="rule">Rule</label>
+            <select id="rule" data-filter="rule"><option value="">All rules</option>$rule_options</select>
+          </div>
+        </div>
+        <ul class="finding-list" id="finding-list" role="list">$findings</ul>
         <p class="empty" $empty_visibility>No findings from the covered checks.</p>
         <p class="empty" id="no-matches" hidden>No findings match the selected filters.</p>
       </section>
     </main>
     <footer>
-      <p>Coverage is limited to the tracked Python and Markdown files and the root project license declaration. Runtime behavior, dependencies, and vulnerabilities are outside this report’s scope.</p>
+      <p>Coverage follows the checks listed for this commit. Runtime behavior, dependency analysis, and exploitability are outside this report’s scope.</p>
     </footer>
   </div>
   <script>
-    const themeButton = document.querySelector('#theme');
     const root = document.documentElement;
+    const themeButton = document.querySelector('#theme');
+    const themeLabel = document.querySelector('#theme-label');
+    const themeIcon = document.querySelector('#theme-icon');
     const preferredTheme = window.matchMedia('(prefers-color-scheme: dark)');
-    const themeKey = '1337-quality-report-theme';
+    const themeKey = '1337-code-pulse-theme';
+
     try {
       const storedTheme = localStorage.getItem(themeKey);
       if (storedTheme === 'light' || storedTheme === 'dark') root.dataset.theme = storedTheme;
     } catch { /* The theme can still be changed when local storage is unavailable. */ }
 
+    function isDark() {
+      return root.dataset.theme === 'dark' || (!root.dataset.theme && preferredTheme.matches);
+    }
+
     function updateThemeButton() {
-      const dark = root.dataset.theme === 'dark' || (!root.dataset.theme && preferredTheme.matches);
-      themeButton.textContent = dark ? 'Light mode' : 'Dark mode';
+      const dark = isDark();
+      themeLabel.textContent = dark ? 'Light mode' : 'Dark mode';
+      themeIcon.textContent = dark ? '☼' : '☾';
     }
 
     themeButton.addEventListener('click', () => {
-      root.dataset.theme = themeButton.textContent === 'Light mode' ? 'light' : 'dark';
+      root.dataset.theme = isDark() ? 'light' : 'dark';
       try { localStorage.setItem(themeKey, root.dataset.theme); } catch { /* Keep this page's selection. */ }
       updateThemeButton();
     });
@@ -194,8 +406,9 @@
 
     const findings = Array.from(document.querySelectorAll('#finding-list > li'));
     if (findings.length) {
+      const filters = document.querySelector('#filters');
       const search = document.querySelector('#search');
-      const rule = document.querySelector('#rule');
+      const selections = Array.from(filters.querySelectorAll('select'));
       const count = document.querySelector('#result-count');
       const noMatches = document.querySelector('#no-matches');
       const searchText = findings.map(finding => finding.textContent.toLowerCase());
@@ -205,17 +418,17 @@
         const query = search.value.trim().toLowerCase();
         let shown = 0;
         findings.forEach((finding, index) => {
-          const visible = (!rule.value || finding.dataset.rule === rule.value) && searchText[index].includes(query);
-          finding.hidden = !visible;
-          if (visible) shown += 1;
+          const selected = selections.every(select => !select.value || finding.dataset[select.dataset.filter] === select.value);
+          finding.hidden = !selected || !searchText[index].includes(query);
+          if (!finding.hidden) shown += 1;
         });
         count.textContent = shown.toLocaleString('en') + ' of ' + total + ' shown';
         noMatches.hidden = shown !== 0;
       }
 
       search.addEventListener('input', filterFindings);
-      rule.addEventListener('change', filterFindings);
-      document.querySelector('#filters').hidden = false;
+      selections.forEach(select => select.addEventListener('change', filterFindings));
+      filters.hidden = false;
     }
   </script>
 </body>

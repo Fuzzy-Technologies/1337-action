@@ -1,4 +1,4 @@
-name: Standalone action tests
+name: 1337 Code Pulse · Acceptance
 
 on:
   pull_request:
@@ -29,6 +29,51 @@ jobs:
         with:
           fail-on-findings: 'true'
 
+      - name: Keep the original three checks available to existing consumers
+        id: legacy
+        uses: ./
+        with:
+          version: '0.4.164'
+          fail-on-findings: 'true'
+      - name: Verify the original profile and the new artifact links
+        env:
+          REPORT: ${{ steps.legacy.outputs.sarif-file }}
+          URL: ${{ steps.legacy.outputs.html-url }}
+        run: |
+          test -n "$URL"
+          python -IS - "$REPORT" <<'PYTHON'
+          import json
+          import sys
+          from pathlib import Path
+
+          run = json.loads(Path(sys.argv[1]).read_bytes())["runs"][0]
+          expected = {"python-syntax", "markdown-table", "project-license"}
+          assert {rule["id"] for rule in run["tool"]["driver"]["rules"]} == expected
+          PYTHON
+
+  sarif:
+    name: Code Scanning acceptance
+    if: >-
+      github.repository == 'Fuzzy-Technologies/1337-action' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor == 'Tim55667757' &&
+      (github.head_ref == 'feature/code-pulse-1.1' || github.head_ref == 'develop')
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Process the repository's own quality SARIF
+        uses: ./
+        with:
+          upload-sarif: 'true'
+          fail-on-findings: 'true'
+
   consumer:
     name: Consumer (${{ matrix.case }})
     runs-on: ubuntu-24.04
@@ -40,18 +85,27 @@ jobs:
           - case: clean
             step: defaults
             line: 0
+            findings: 0
             outcome: success
           - case: findings-by-default
             step: defaults
             line: 1
+            findings: 1
             outcome: success
           - case: fail-on-findings
             step: gated
             line: 2
+            findings: 1
             outcome: failure
           - case: table-and-license
             step: defaults
             line: 0
+            findings: 2
+            outcome: success
+          - case: extended-findings
+            step: defaults
+            line: 0
+            findings: 4
             outcome: success
           - case: unavailable-version
             step: unavailable
@@ -86,6 +140,24 @@ jobs:
             printf '%s\n' '| hi | v |' '| --- | --- |' '| Longer | a |' > README.md
             printf '%s\n' '[project]' 'license = "MIT"' > pyproject.toml
           fi
+          if [[ "$FIXTURE" == extended-findings ]]; then
+            {
+              printf '%s\n' 'import os' '' ''
+              printf '%s\n' 'def MakeDecision(value: int) -> int:' '    """Score the fixture values."""' '' '    score = 0'
+              for value in {1..11}; do
+                printf '    if value == %s:\n        score += value\n' "$value"
+              done
+              printf '%s\n' '' '    return score' '' ''
+              for name in FirstCopy SecondCopy; do
+                printf '%s\n' "def $name(value: int) -> int:" '    """Apply the fixture arithmetic."""' ''
+                printf '%s\n' '    score = value' '    score += 1' '    score *= 2' '    score -= 3'
+                printf '%s\n' '    score += 4' '    score *= 5' '' '    return score' '' ''
+              done
+              printf '%s\n' 'raise RuntimeError("The quality check must not execute this fixture.")'
+            } > main.py
+            # Generate an inert credential-shaped literal locally without using a service or credential.
+            printf '\n[tool.pulse-fixture]\napi_key = "%s%s"\n' "$(printf 'p%.0s' {1..8})" Q7v9Ks2 >> pyproject.toml
+          fi
           git add -- main.py README.md pyproject.toml
           fixture_bytes=$(wc -c main.py README.md pyproject.toml | awk 'END {print $1}')
           printf 'FIXTURE_BYTES=%s\n' "$fixture_bytes" >> "$GITHUB_ENV"
@@ -102,7 +174,7 @@ jobs:
         continue-on-error: true
         uses: ./action
         with:
-          version: '0.4.164'
+          version: '0.4.166'
           fail-on-findings: 'true'
 
       - name: Run with an unavailable version
@@ -118,39 +190,49 @@ jobs:
         env:
           ACTION_STEP: ${{ matrix.step }}
           EXPECTED_OUTCOME: ${{ matrix.outcome }}
-          EXPECTED_LINE: ${{ matrix.line }}
-          FIXTURE: ${{ matrix.case }}
+          EXPECTED_FINDINGS: ${{ matrix.findings }}
           OUTCOME: ${{ steps[matrix.step].outcome }}
           FINDINGS_COUNT: ${{ steps[matrix.step].outputs.findings-count }}
           ARTIFACT_NAME: ${{ steps[matrix.step].outputs.artifact-name }}
           ARTIFACT_ID: ${{ steps[matrix.step].outputs.artifact-id }}
           ARTIFACT_URL: ${{ steps[matrix.step].outputs.artifact-url }}
+          HTML_ARTIFACT_NAME: ${{ steps[matrix.step].outputs.html-artifact-name }}
+          HTML_ARTIFACT_ID: ${{ steps[matrix.step].outputs.html-artifact-id }}
+          HTML_URL: ${{ steps[matrix.step].outputs.html-url }}
           SARIF_FILE: ${{ steps[matrix.step].outputs.sarif-file }}
           HTML_FILE: ${{ steps[matrix.step].outputs.html-file }}
         run: |
           printf 'Observed outcome: %s (expected %s)\n' "$OUTCOME" "$EXPECTED_OUTCOME"
           test "$OUTCOME" = "$EXPECTED_OUTCOME"
+          outputs="$FINDINGS_COUNT$ARTIFACT_NAME$ARTIFACT_ID$ARTIFACT_URL$SARIF_FILE$HTML_FILE"
+          outputs+="$HTML_ARTIFACT_NAME$HTML_ARTIFACT_ID$HTML_URL"
           if [ "$ACTION_STEP" = unavailable ]; then
-            test -z "$FINDINGS_COUNT$ARTIFACT_NAME$ARTIFACT_ID$ARTIFACT_URL$SARIF_FILE$HTML_FILE"
-            test -z "$(find "$RUNNER_TEMP" -type f -name '1337-quality.*' -print -quit)"
+            test -z "$outputs"
+            test -z "$(find "$RUNNER_TEMP" -type f \( -name '1337-quality.*' -o -name '1337-quality-*.html' \) -print -quit)"
             exit 0
           fi
-          # A failed composite can be checked using its distinct fixture even without outputs.
-          if [ "$ACTION_STEP" = gated ] && [ -z "$ARTIFACT_ID" ]; then
-            test -z "$FINDINGS_COUNT$ARTIFACT_NAME$ARTIFACT_URL$SARIF_FILE$HTML_FILE"
+          # A failed composite can omit its outputs. Locate its reports by contents in that case.
+          if [ "$ACTION_STEP" = gated ] && [ -z "$outputs" ]; then
             exit 0
           fi
-          expected_count=$((EXPECTED_LINE > 0))
-          if [[ "$FIXTURE" == table-and-license ]]; then expected_count=2; fi
-          test "$FINDINGS_COUNT" = "$expected_count"
-          [[ "$ARTIFACT_NAME" == 1337-quality-* ]]
+          test "$FINDINGS_COUNT" = "$EXPECTED_FINDINGS"
+          [[ "$ARTIFACT_NAME" == 1337-quality-* && "$ARTIFACT_NAME" != *.html ]]
           [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
-          test "$ARTIFACT_URL" = "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts/$ARTIFACT_ID"
+          test "$HTML_ARTIFACT_NAME" = "$ARTIFACT_NAME.html"
+          [[ "$HTML_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]
+          test "$HTML_ARTIFACT_ID" != "$ARTIFACT_ID"
+          artifacts_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts"
+          test "$ARTIFACT_URL" = "$artifacts_url/$ARTIFACT_ID"
+          test "$HTML_URL" = "$artifacts_url/$HTML_ARTIFACT_ID"
           test "${SARIF_FILE##*/}" = 1337-quality.sarif
           test -f "$SARIF_FILE"
           test "${HTML_FILE##*/}" = 1337-quality.html
           test -f "$HTML_FILE"
-          printf 'artifact-id=%s\n' "$ARTIFACT_ID" >> "$GITHUB_OUTPUT"
+          {
+            printf 'artifact-id=%s\n' "$ARTIFACT_ID"
+            printf 'html-artifact-id=%s\n' "$HTML_ARTIFACT_ID"
+            printf 'html-artifact-name=%s\n' "$HTML_ARTIFACT_NAME"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Download the quality reports
         id: download
@@ -161,21 +243,32 @@ jobs:
           pattern: ${{ steps.result.outputs.artifact-id == '' && '1337-quality-*' || '' }}
           path: ${{ runner.temp }}/1337-action-test
 
+      - name: Download the standalone HTML report
+        id: download_html
+        if: matrix.step != 'unavailable'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ steps.result.outputs.html-artifact-id }}
+          pattern: ${{ steps.result.outputs.html-artifact-id == '' && '1337-quality-*.html' || '' }}
+          path: ${{ runner.temp }}/1337-action-test-html
+          skip-decompress: true
+
       - name: Record consumer run metadata
         if: always()
         env:
           ACTION_SHA: ${{ github.sha }}
           CASE: ${{ matrix.case }}
           DOWNLOAD_OUTCOME: ${{ steps.download.outcome }}
+          DOWNLOAD_HTML_OUTCOME: ${{ steps.download_html.outcome }}
         run: |
           now=$(date +%s)
           {
-            printf -- '- Quality tools 0.4.164 · GitHub event %s\n' "$GITHUB_EVENT_NAME"
+            printf -- '- Quality tools 0.4.166 · GitHub event %s\n' "$GITHUB_EVENT_NAME"
             printf '### Consumer case %s\n\n' "$CASE"
             printf -- '- Action SHA: %s\n' "$ACTION_SHA"
             printf -- '- Runner OS: %s, image %s (%s)\n' "$RUNNER_OS" "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
             printf -- '- Fixture: 3 tracked files, %s bytes\n' "${FIXTURE_BYTES:-unavailable}"
-            printf -- '- Elapsed from first runner step: %s s (artifact download %s)\n' "$((now - ACTION_TEST_STARTED))" "$DOWNLOAD_OUTCOME"
+            printf -- '- Elapsed from first runner step: %s s (ZIP download %s, HTML download %s)\n' "$((now - ACTION_TEST_STARTED))" "$DOWNLOAD_OUTCOME" "$DOWNLOAD_HTML_OUTCOME"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Verify the downloaded report contents
@@ -183,5 +276,7 @@ jobs:
         env:
           EXPECTED_LINE: ${{ matrix.line }}
           FIXTURE: ${{ matrix.case }}
-          ARTIFACT_ID: ${{ steps.result.outputs.artifact-id }}
-        run: python3 action/tests/verify_artifact.py "$RUNNER_TEMP/1337-action-test" "$EXPECTED_LINE"
+          HTML_ARTIFACT_NAME: ${{ steps.result.outputs.html-artifact-name }}
+        run: |
+          python3 action/tests/verify_artifact.py \
+            "$RUNNER_TEMP/1337-action-test" "$RUNNER_TEMP/1337-action-test-html" "$EXPECTED_LINE"

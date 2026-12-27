@@ -1,29 +1,29 @@
-# 1337 Repository Quality
+# 1337 Code Pulse
 
-Check tracked Python files for syntax errors, tracked Markdown tables for
-alignment, and the license declared in the root `pyproject.toml`. A missing
-file or license declaration produces `not_assessed` for the license check.
+Review Python code, spot repeated functions and flag possible embedded secrets
+in a pull request. Open the interactive HTML report from the run summary.
+No project code is executed.
 
-[Action definition](action.yml) · [Test run](https://github.com/Fuzzy-Technologies/1337-action/actions/runs/50900760576) · [1337](https://github.com/Fuzzy-Technologies/1337)
+[Add to your workflow](#quick-start) · [Action definition](action.yml) · [Acceptance runs](https://github.com/Fuzzy-Technologies/1337-action/actions/workflows/action-tests.yml) · [1337](https://github.com/Fuzzy-Technologies/1337)
 
-This action produces a standalone HTML report, SARIF 2.1.0 and JSON.
-It does not execute project code or assess vulnerabilities.
+[![1337 Code Pulse sample report with a complexity warning, a duplicate, an unused import and a possible secret](docs/code-pulse.png)](docs/code-pulse.png)
 
-Already have a job on Ubuntu? Add this step after checkout.
+*Demo with synthetic inputs. Click the image to enlarge it.*
+
+## Quick start
+
+Already using a GitHub-hosted Ubuntu runner? After checkout, add one step.
 
 ```yaml
 - uses: Fuzzy-Technologies/1337-action@v1
 ```
 
-## Add the action
-
-Save the YAML below as `.github/workflows/1337-quality.yml`. Choose the SPDX
-identifier your project allows. The action sets up Python 3.13 on a
-GitHub-hosted Ubuntu runner. No Docker or manual installation is required.
+For a complete example, save this as `.github/workflows/1337-quality.yml`.
+Choose the SPDX identifier allowed by your project.
 
 ```yaml
-name: 1337 Repository Quality
-on: [pull_request]
+name: 1337 Code Pulse
+on: [pull_request, workflow_dispatch]
 
 permissions:
   contents: read
@@ -38,49 +38,71 @@ jobs:
       - uses: Fuzzy-Technologies/1337-action@v1
         id: quality
         with:
-          version: '0.4.164'
           allowed-license: 'Apache-2.0'
 ```
 
-Use `@v1` for the major version or `@v1.0.0` to select the first release.
-The [acceptance workflow](.github/workflows/quickstart.yml) pins the tested implementation.
-The `version` input selects the quality tools independently of the action tag.
-Unsupported versions fail before creating a report.
+## Read the report
+
+Open **Actions → workflow run → Summary → Open HTML report** while signed in.
+The report groups findings by category and severity. Search by file, filter
+by rule, and follow links to the checked revision. Duplicate findings link
+to both functions. All findings remain readable without JavaScript.
+
+GitHub retains a standalone HTML file and a ZIP with `1337-quality.html`,
+`1337-quality.sarif` (SARIF 2.1.0) and `1337-quality.json`. Both expire under
+the repository's retention policy. If your browser downloads the file,
+open the saved HTML locally. No Pages deployment or third-party viewer is required.
+
+## Checks
+
+- **Python** covers syntax and seven Ruff rules for unused imports and variables,
+  redefinitions, undefined names, mutable defaults, calls in defaults and loop
+  variable capture. The selected rules are F401, F811, F821, F841, B006, B008 and
+  B023. Ruff 0.17.6 runs in isolation without project configuration or inline suppressions.
+- **Complexity** reports Python functions over the configured McCabe limit (C901).
+- **Duplicates** compares exact syntax trees of nontrivial Python function bodies.
+  It ignores formatting, comments and docstrings. Renamed variables can change a match.
+- **Possible secrets** flags likely embedded literals and private key headers in
+  tracked Python and UTF-8 configuration files (JSON, TOML, YAML, INI, properties
+  and dotenv). Only locations and rule metadata are retained. Review hits privately.
+  This heuristic can miss secrets or flag examples. It never tests credentials
+  or searches Git history.
+- **Markdown** checks table alignment. **License** compares the root
+  `pyproject.toml` declaration with your policy. Missing metadata is `not_assessed`.
+
+Only supported tracked files in the working tree are checked. Runtime behavior,
+dependency vulnerabilities and untracked files are outside coverage.
 
 ## Inputs
 
-| Input              | Default      | Description                                                                                                               |
-| ------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| `version`          | `0.4.164`    | Selects the exact supported repository-quality tools version. Uses the pinned source at patch 164, independently of PyPI. |
-| `allowed-license`  | `Apache-2.0` | A single SPDX license identifier.                                                                                         |
-| `fail-on-findings` | `false`      | Set to `true` to fail on findings after the report artifact is available.                                                 |
-| `upload-sarif`     | `false`      | Set to `true` to send the quality SARIF report to GitHub Code Scanning. This requires `security-events: write`.           |
-
-For SARIF upload from a private repository, set `upload-sarif: true` and give
-the job these permissions.
+- `version` defaults to `0.4.166`. It selects the pinned 1337 quality source
+  independently of the action tag and Python package. An explicit `0.4.164`
+  keeps the original syntax, Markdown and license checks. Omit that old pin
+  to enable the extended checks. Unsupported versions fail.
+- `allowed-license` defaults to `Apache-2.0`. Supply a single SPDX identifier.
+- `max-complexity` defaults to `10`. Use 1–100 with the extended checks.
+- `fail-on-findings` defaults to `false`. Set it to `true` to fail the step after
+  saving both artifacts. A tool failure or missing coverage fails independently.
+- `upload-sarif` defaults to `false`. Enable it on trusted runs with GitHub
+  Code Scanning available and the following job permissions. Fork PRs can
+  have a read-only token. Do not give untrusted code write access.
 
 ```yaml
 permissions:
-  actions: read
   contents: read
+  actions: read
   security-events: write
 ```
 
-## Read the result
+Use `@v1` for compatible updates or `@v1.1.0` for this release. The action sets
+up Python 3.13 and installs the pinned Ruff wheel with hash verification on
+GitHub-hosted Ubuntu. Installation requires network access. The checks run locally.
 
-Open the workflow run, select **Artifacts** and download the archive containing `1337-quality.json`,
-`1337-quality.sarif`, and `1337-quality.html`. Open the self-contained HTML
-report in a browser to filter findings offline, switch between light and dark
-themes, and follow GitHub links to files at the checked revision.
+## Outputs
 
-By default, findings leave the step successful. To require a clean result,
-add `fail-on-findings: 'true'` under `with` in the action step. Both modes retain the
-reports before applying the gate. Analysis or reporting errors fail the step.
+Read `steps.quality.outputs` after the step. Use `html-url` for the standalone
+report, `html-artifact-id` and `html-artifact-name` for automation, and
+`artifact-url`, `artifact-id` and `artifact-name` for the ZIP.
+`findings-count`, `html-file` and `sarif-file` expose the count and local paths.
 
-If no supported files or license declaration are available, the step fails.
-
-Use `steps.quality.outputs` to read `findings-count`, `artifact-name`,
-`artifact-id`, `artifact-url`, `sarif-file`, and `html-file`.
-
-The [reusable workflow example](.github/workflows/1337-quality.yml) runs as a
-job and produces a JSON report only.
+The [older reusable workflow](.github/workflows/1337-quality.yml) produces JSON only.

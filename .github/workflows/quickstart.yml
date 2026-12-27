@@ -1,5 +1,5 @@
-name: 1337 Repository Quality
-on: [pull_request]
+name: 1337 Code Pulse
+on: [pull_request, workflow_dispatch]
 
 permissions:
   contents: read
@@ -11,8 +11,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: Fuzzy-Technologies/1337-action@99fe8012e87ae9fa02d115ce0687fc75d5a9dc07
+      - uses: Fuzzy-Technologies/1337-action@v1
         id: quality
         with:
-          version: '0.4.164'
           allowed-license: 'Apache-2.0'
