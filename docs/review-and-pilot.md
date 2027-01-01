@@ -10,6 +10,8 @@ Keep the original total, severity counts, coverage, JSON, SARIF and gate outcome
 
 ### Proposed comparison rules
 
+The [local comparison guide](comparison.md) covers the subset available in development, with conservative matching and explicit limits.
+
 1. Start with all findings available. Require an explicit local baseline for the same repository, base revision, source profile, rule set, thresholds and license policy. Do not fetch history or a remote report.
 2. Validate the entire baseline. Show **Comparison unavailable** and keep the full list for a missing, malformed, stale or incompatible baseline. Display both revisions and the reason when the comparison is available.
 3. Match occurrences one to one. Use the rule, canonical file, range and related location when applicable. A changed line needs a verified line mapping. Without reliable evidence, label ambiguous moves, renames, repeated occurrences and redacted locations **Unclassified**. Never infer a fix from a missing or unsupported file.

@@ -1,0 +1,186 @@
+<details id="comparison" hidden>
+  <summary>Compare with a baseline <span id="compare-badge"></span></summary>
+  <div class="compare-body">
+    <p>Compare locally with a trusted report for the first parent. Only this view changes.</p>
+    <p id="compare-pair"></p>
+    <p id="compare-reset">Starting or clearing a comparison resets all filters and display exclusions.</p>
+    <div id="compare-input">
+      <div class="compare-fields">
+        <label>Baseline JSON · up to 1 MiB<input id="baseline-file" type="file" accept=".json"></label>
+        <label>SHA-256 from the trusted report<input id="baseline-digest" autocomplete="off" spellcheck="false"
+          placeholder="Paste 64 hexadecimal digits"></label>
+        <button type="button" id="compare" aria-describedby="compare-reset">Compare</button>
+      </div>
+      <p>Verify the digest separately. A file and a digest from the same untrusted source cannot prove origin.</p>
+    </div>
+    <p role="status" id="compare-status"></p>
+    <div id="compare-result" hidden>
+      <label>Show <select id="review" autocomplete="off"><option value="">All findings</option>
+        <option value="attention">New and unclassified only</option></select></label>
+      <button type="button" id="clear-baseline" aria-describedby="compare-reset">Clear comparison</button>
+      <p>Unclassified includes edits, ambiguous matches and redacted locations. A zero new count does not clear findings.</p>
+    </div>
+    <details class="baseline-export">
+      <summary>Save this report for a later comparison</summary>
+      <p>Keep the record private. Copy its SHA-256 from here for the next report.</p>
+      <code id="record-digest">@@digest@@</code>
+      <button type="button" id="save-baseline">Save baseline JSON</button>
+    </details>
+  </div>
+  <script type="application/json" id="review-record">@@record@@</script>
+</details>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const get = id => document.getElementById(id);
+  const raw = get('review-record').textContent;
+  const current = JSON.parse(raw);
+  const rows = Array.from(document.querySelectorAll('.finding'));
+  if (current.total !== rows.length || rows.some(row =>
+    current.rows[Number(row.dataset.occurrence)]?.[0] !== row.dataset.rule)) return;
+  const message = get('compare-status');
+  const attention = get('review');
+  const upload = get('baseline-file');
+  const digest = get('baseline-digest');
+  const root = !current.parent;
+  const available = !root && Boolean(window.crypto?.subtle);
+  const prompt = available ? '' : root
+    ? 'Comparison unavailable. This commit has no first parent. You can still save a baseline.'
+    : 'Comparison unavailable. Open the file in a browser with local SHA-256 support.';
+  let request = 0;
+
+  function clear() {
+    request++;
+    for (const row of rows) {
+      row.querySelector('.comparison-label')?.remove();
+      delete row.dataset.review;
+    }
+    attention.value = '';
+    upload.value = '';
+    digest.value = '';
+    get('compare-result').hidden = true;
+    get('compare-input').hidden = !available;
+    get('compare-badge').textContent = '';
+    message.textContent = prompt;
+    get('compare').disabled = false;
+  }
+
+  function reset() {
+    get('reset').click();
+  }
+
+  function validEntry(entry) {
+    if (!Array.isArray(entry) || entry.length !== 2 || !current.rules.includes(entry[0])) return false;
+    return entry[1] === null || (entry[0] !== 'possible-secret'
+      && typeof entry[1] === 'string' && /^[0-9a-f]{64}$/.test(entry[1]));
+  }
+
+  function validate(other, text) {
+    if (!other || JSON.stringify(Object.keys(other)) !== JSON.stringify(Object.keys(current))
+        || JSON.stringify(other) !== text || other.format !== current.format) {
+      return 'Use an unmodified baseline exported from this version of the report.';
+    }
+    if (other.repository !== current.repository) return 'The repository differs.';
+    if (other.revision !== current.parent) return 'Choose the exact first parent shown above.';
+    if (other.policy !== current.policy || JSON.stringify(other.rules) !== JSON.stringify(current.rules)) {
+      return 'The profile, rules, threshold or license policy differs.';
+    }
+    if (other.coverage !== current.coverage) return 'The assessed files or lint coverage differ.';
+    if (typeof other.parent !== 'string' || !/^(?:[0-9a-f]{40})?$/.test(other.parent)
+        || other.parent === other.revision || other.parent === current.revision
+        || !Array.isArray(other.rows) || other.total !== other.rows.length || other.total > 10000
+        || !other.rows.every(validEntry)) return 'The record is incomplete or malformed.';
+    return '';
+  }
+
+  function frequencies(items) {
+    const counts = new Map();
+    for (const [rule, key] of items) {
+      const id = rule + key;
+      counts.set(id, (counts.get(id) || 0) + 1);
+    }
+    return counts;
+  }
+
+  function classify(other) {
+    const previous = frequencies(other.rows);
+    const present = frequencies(current.rows);
+    const oldRules = new Set(other.rows.map(entry => entry[0]));
+    return current.rows.map(([rule, key]) => {
+      if (!key || present.get(rule + key) !== 1) return 'Unclassified';
+      if (previous.get(rule + key) === 1) return 'Previously seen';
+      return oldRules.has(rule) ? 'Unclassified' : 'New';
+    });
+  }
+
+  function display(other) {
+    const labels = classify(other);
+    const counts = { New: 0, 'Previously seen': 0, Unclassified: 0 };
+    for (const row of rows) {
+      const value = labels[Number(row.dataset.occurrence)];
+      const badge = document.createElement('span');
+      badge.className = 'comparison-label';
+      badge.textContent = value;
+      row.querySelector('.finding-heading').append(badge);
+      row.dataset.review = value === 'Previously seen' ? 'prior' : 'attention';
+      counts[value]++;
+    }
+    get('compare-badge').textContent = 'Compared';
+    get('compare-input').hidden = true;
+    get('compare-result').hidden = false;
+    message.textContent = Object.entries(counts).map(([key, count]) => key + ' ' + count).join(' · ');
+    attention.disabled = !rows.length;
+    (rows.length ? attention : get('clear-baseline')).focus();
+  }
+
+  async function compare() {
+    const file = upload.files[0];
+    const expected = digest.value.trim().toLowerCase();
+    reset();
+    const token = request;
+    const reject = reason => {
+      if (token !== request) return;
+      reset();
+      message.textContent = 'Comparison unavailable. ' + reason + ' All findings restored.';
+    };
+    if (!available || !file || !file.size || file.size > 1048576) return reject('Choose a JSON file up to 1 MiB.');
+    if (!/^[0-9a-f]{64}$/.test(expected)) return reject('Enter a separate 64-digit SHA-256.');
+    get('compare').disabled = true;
+    message.textContent = 'Verifying local record…';
+    let other;
+    try {
+      const bytes = await file.arrayBuffer();
+      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+      if (token !== request) return;
+      if (Array.from(hash, b => b.toString(16).padStart(2, '0')).join('') !== expected) {
+        return reject('The SHA-256 does not match.');
+      }
+      const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+      other = JSON.parse(text);
+      const error = validate(other, text);
+      if (error) return reject(error);
+    } catch {
+      return reject('Check the file format and try again.');
+    }
+    reset();
+    display(other);
+  }
+
+  get('reset').addEventListener('click', clear, true);
+  get('compare').addEventListener('click', compare);
+  get('clear-baseline').addEventListener('click', () => {
+    reset();
+    get('comparison').querySelector('summary').focus();
+  });
+  get('save-baseline').addEventListener('click', () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
+    link.download = 'code-pulse-' + current.revision.slice(0, 12) + '.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  });
+  get('compare-pair').textContent = 'Current ' + current.revision
+    + (root ? '' : ' · Expected base ' + current.parent);
+  clear();
+  get('comparison').hidden = false;
+});
+</script>
