@@ -8,157 +8,160 @@
   <title>1337 Code Pulse · $repository</title>
   <style>
     :root {
-      color-scheme: light dark;
-      --canvas: light-dark(#f5f6f7, #101215);
-      --paper: light-dark(#fff, #191b21);
-      --soft: light-dark(#f6f5f9, #21232b);
-      --ink: light-dark(#1c1926, #f8f6fc);
-      --muted: light-dark(#585363, #bcb7cc);
-      --line: light-dark(#dedbe5, #3b3948);
-      --control: light-dark(#8a8498, #837a97);
-      --violet: light-dark(#5928b6, #c8b0ff);
-      --violet-soft: light-dark(#efe8fc, #31264b);
-      --violet-bar: light-dark(#7445ca, #ac88fd);
-      --violet-quiet: light-dark(#9372c8, #9276c6);
-      --green: light-dark(#096147, #91edbb);
-      --green-soft: light-dark(#dff5e9, #1d3831);
-      --green-bar: light-dark(#228566, #68cea0);
-      --green-quiet: light-dark(#629582, #75a393);
-      --error: light-dark(#a32343, #ffacc0);
-      --error-soft: light-dark(#fae7ec, #412633);
-      --warning: light-dark(#784700, #fbd296);
-      --warning-soft: light-dark(#fdf1dd, #3e3022);
-      --shadow: light-dark(#2a154009, #0003);
+      color-scheme: dark;
+      --canvas: #0e1117;
+      --paper: #151a23;
+      --soft: #1a202c;
+      --ink: #f0f2f8;
+      --muted: #aeb9cc;
+      --line: #323b4b;
+      --control: #53627a;
+      --green: #90e6b5;
+      --green-soft: #203a31;
+      --violet: #c5b3fb;
+      --violet-soft: #33294a;
+      --error: #ffb4bc;
+      --error-soft: #452a33;
+      --warning: #f8d398;
+      --warning-soft: #3e3427;
+      --secrets: #f4a4b4;
+      --correctness: #f5ca8a;
+      --lint: #7ec4ea;
+      --complexity: #83d8aa;
+      --duplicates: #b19af7;
+      --documentation: #9cadd4;
+      --license: #6ebec2;
+      --mesh: #b19af70c;
       --mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, monospace;
     }
-    :root[data-theme="light"] { color-scheme: light; }
-    :root[data-theme="dark"] { color-scheme: dark; }
+    :root:has(#theme:checked) {
+      color-scheme: light;
+      --canvas: #edf0f6;
+      --paper: #fff;
+      --soft: #f1f3f8;
+      --ink: #182033;
+      --muted: #46546a;
+      --line: #c6cedd;
+      --control: #67758e;
+      --green: #146346;
+      --green-soft: #d9f2e4;
+      --violet: #5636a0;
+      --violet-soft: #ece4fb;
+      --error: #922c48;
+      --error-soft: #fae5ea;
+      --warning: #714800;
+      --warning-soft: #fff0d7;
+      --secrets: #ab4665;
+      --correctness: #ad6815;
+      --lint: #217caa;
+      --complexity: #257d58;
+      --duplicates: #8058cb;
+      --documentation: #5d709c;
+      --license: #22797f;
+      --mesh: #5636a013;
+    }
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
     body {
       margin: 0;
-      color: var(--ink);
       background: var(--canvas);
+      color: var(--ink);
       font: 1rem/1.5 system-ui, sans-serif;
     }
-    a { color: var(--violet); text-underline-offset: .22em; }
-    a:hover { text-decoration-thickness: .14em; }
+    a { color: var(--violet); text-underline-offset: .21em; }
+    a:hover { text-decoration-thickness: .15em; }
     :focus-visible { outline: 3px solid var(--violet); outline-offset: 3px; }
-    code { font: .88em/1.45 var(--mono); }
-    h1, h2, h3, p, dl, dd { margin: 0; }
-    h2 { font-size: 1.25rem; line-height: 1.25; letter-spacing: -.025em; }
-    h3 { font-size: 1rem; line-height: 1.35; }
-    .shell { max-width: 77rem; margin-inline: auto; padding-inline: clamp(1rem, 3.6vw, 3rem); }
-    .top, .brand, .revision, .status, .section-heading, .finding-heading,
-    .severity-summary, .category-label, .original {
+    h1, h2, p, dl, dd { margin: 0; }
+    h2 { font-size: 1.19rem; font-weight: 720; letter-spacing: -.025em; line-height: 1.3; }
+    code { font: .86em/1.55 var(--mono); }
+    .shell { width: min(100%, 74rem); margin-inline: auto; padding-inline: clamp(1rem, 3.6vw, 2.75rem); }
+    .sr-only, .skip:not(:focus) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .skip:focus {
+      position: fixed;
+      z-index: 5;
+      inset: .65rem auto auto .65rem;
+      padding: .55rem .85rem;
+      background: var(--paper);
+    }
+    .top, .brand, .revision, .theme, .finding-heading {
       display: flex;
       align-items: center;
-      flex-wrap: wrap;
-      gap: .55rem;
+      gap: .6rem;
     }
-    .top {
-      min-height: 4.65rem;
-      justify-content: space-between;
-      padding-block: .6rem;
-    }
-    .brand {
-      gap: .65rem;
-      color: var(--ink);
-      font-size: .9rem;
-      font-weight: 720;
-      text-decoration: none;
-    }
-    .brand:hover, .revision a:hover { text-decoration: underline; }
+    .top { justify-content: space-between; gap: .45rem; min-height: 3.6rem; }
+    .brand { color: var(--ink); font-size: .9rem; font-weight: 680; text-decoration: none; }
+    .brand:hover { text-decoration: underline; }
     .mark {
-      padding: .38rem .5rem;
-      border-radius: .35rem;
-      background: var(--green-soft);
+      padding: .32rem .48rem;
+      border: 1px solid color-mix(in srgb, var(--green) 39%, var(--line));
+      border-radius: .25rem;
       color: var(--green);
-      font: 800 .85rem/1.35 var(--mono);
-      letter-spacing: -.045em;
+      background: var(--green-soft);
+      font: 750 .84rem/1.2 var(--mono);
+      letter-spacing: -.055em;
     }
-    button, select, input {
-      min-height: 2.75rem;
-      min-width: 0;
-      border: 1px solid var(--control);
-      border-radius: .5rem;
-      color: var(--ink);
-      background: var(--paper);
-      padding: .45rem .7rem;
-      font: inherit;
-    }
-    button { cursor: pointer; }
-    button:hover, select:hover { border-color: var(--violet); }
-    .theme { font-size: .875rem; font-weight: 650; }
-    .theme-icon { margin-inline-end: .3rem; color: var(--violet); }
     .hero {
-      position: relative;
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: end;
-      gap: clamp(1rem, 3vw, 2rem);
-      padding: clamp(1.25rem, 3.6vw, 2.75rem);
+      gap: 1rem 1.5rem;
+      padding: clamp(1.1rem, 2.5vw, 1.65rem);
       border: 1px solid var(--line);
-      border-radius: 1rem;
-      background: linear-gradient(110deg, var(--paper) 40%, var(--violet-soft));
-      box-shadow: 0 .25rem 1rem var(--shadow);
-    }
-    .hero::before {
-      position: absolute;
-      inset: -1px 1.05rem auto;
-      block-size: 3px;
-      border-radius: 0 0 .25rem .25rem;
-      background: linear-gradient(90deg, var(--green-bar), var(--violet-bar));
-      content: "";
+      border-top-color: color-mix(in srgb, var(--green) 50%, var(--line));
+      border-radius: .8rem;
+      background:
+        linear-gradient(90deg, var(--paper) 32%, transparent 85%),
+        repeating-linear-gradient(0deg, transparent 0 23px, var(--mesh) 23px 24px),
+        repeating-linear-gradient(90deg, transparent 0 23px, var(--mesh) 23px 24px),
+        radial-gradient(ellipse at right top, var(--violet-soft), var(--paper) 78%);
     }
     h1 {
-      font-size: clamp(2.15rem, 6.1vw, 4.6rem);
+      font-size: clamp(2.15rem, 4vw, 3rem);
       font-weight: 780;
-      line-height: 1.03;
+      line-height: 1.01;
       letter-spacing: -.065em;
     }
-    .revision { gap: .55rem .85rem; margin-block-start: .85rem; font-family: var(--mono); }
-    .revision a {
-      color: var(--ink);
+    .revision {
+      flex-wrap: wrap;
+      gap: .35rem .8rem;
+      margin-block-start: .6rem;
       overflow-wrap: anywhere;
-      font-size: .88rem;
-      font-weight: 620;
+      font: .84rem/1.5 var(--mono);
+    }
+    .commit {
+      padding: .15rem .43rem;
+      border: 1px solid var(--control);
+      border-radius: .3rem;
+      background: var(--paper);
+      color: var(--ink);
       text-decoration: none;
     }
-    .revision a:first-child { color: var(--violet); }
-    .revision .commit {
-      padding: .16rem .45rem;
-      border: 1px solid var(--line);
-      border-radius: .35rem;
-      background: var(--paper);
-    }
-    .verdict {
-      justify-self: start;
-      min-inline-size: 10.75rem;
-      padding: .75rem .85rem;
-      border: 1px solid var(--line);
-      border-radius: .65rem;
-      background: var(--paper);
-    }
-    .verdict p {
-      margin-block-end: .3rem;
-      color: var(--muted);
-      font-size: .79rem;
-      font-weight: 650;
-    }
+    .commit:hover { text-decoration: underline; }
+    .verdict { display: grid; gap: .4rem; justify-items: start; }
+    .verdict p, .kpi dt { color: var(--muted); font-size: .8rem; font-weight: 650; }
     .status, .severity {
       display: inline-flex;
+      align-items: center;
       width: fit-content;
-      padding: .22rem .55rem;
-      border-radius: .35rem;
-      font-size: .8rem;
-      font-weight: 720;
+      gap: .42rem;
+      padding: .22rem .5rem;
+      border-radius: .32rem;
+      font-size: .79rem;
+      font-weight: 700;
     }
-    .status { flex-wrap: nowrap; gap: .45rem; }
     .status::before {
-      width: .48rem;
-      height: .48rem;
-      flex: none;
+      display: block;
+      width: .45rem;
+      height: .45rem;
       border-radius: 50%;
       background: currentColor;
       content: "";
@@ -166,146 +169,285 @@
     .pass { color: var(--green); background: var(--green-soft); }
     .fail, .error { color: var(--error); background: var(--error-soft); }
     .warning { color: var(--warning); background: var(--warning-soft); }
-    .overview {
+    .kpis {
       display: grid;
-      grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-      gap: clamp(.85rem, 2vw, 1.25rem);
-      margin-block: clamp(.85rem, 2vw, 1.25rem) 2rem;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: .7rem;
+      margin-block: .75rem;
     }
-    .panel, .finding, .empty {
+    .kpi, .panel, .category-group, .empty, .scope {
       border: 1px solid var(--line);
-      border-radius: .85rem;
+      border-radius: .65rem;
       background: var(--paper);
     }
-    .panel { padding: clamp(1rem, 2.3vw, 1.5rem); box-shadow: 0 .2rem .75rem var(--shadow); }
-    .section-heading { justify-content: space-between; }
-    .overview-count {
+    .kpi { min-width: 0; padding: .62rem clamp(.75rem, 2vw, 1.1rem) .72rem; }
+    .kpi dd {
       color: var(--violet);
-      font: 750 1.5rem/1.1 var(--mono);
-      letter-spacing: -.06em;
+      font: 740 clamp(1.42rem, 3vw, 1.85rem)/1.13 var(--mono);
+      letter-spacing: -.055em;
+      overflow-wrap: anywhere;
     }
-    .coverage-total { color: var(--green); }
-    .overview-count small { color: var(--muted); font: 650 .8rem/1.3 system-ui, sans-serif; letter-spacing: 0; }
-    .severity-summary { margin-block-start: .75rem; }
-    .categories, .finding-list {
-      list-style: none;
+    .kpi dt { margin-block-end: .37rem; }
+    .kpi--error dd { color: var(--error); }
+    .kpi--warning dd { color: var(--warning); }
+    .kpi--coverage dd { color: var(--green); }
+    .overview {
       display: grid;
-      margin: 0;
-      padding: 0;
+      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+      gap: .75rem;
+      margin-block-end: clamp(1.2rem, 3vw, 1.65rem);
     }
-    .categories { gap: .65rem; margin-block-start: 1.05rem; }
-    .category-label {
-      justify-content: space-between;
-      color: var(--ink);
-      font-size: .875rem;
-      font-weight: 620;
+    .panel { min-width: 0; padding: clamp(.88rem, 2vw, 1.05rem); }
+    .chart-layout {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      gap: .8rem clamp(.95rem, 3vw, 1.65rem);
+      margin-block-start: .55rem;
     }
-    .category-label strong { color: var(--muted); font: 750 .85rem/1.2 var(--mono); }
-    .bar {
-      display: block;
-      block-size: .35rem;
-      margin-block-start: .28rem;
-      border-radius: .3rem;
-      background: var(--soft);
+    .donut {
+      display: grid;
+      place-items: center;
+      width: clamp(7.4rem, 13vw, 9.6rem);
+      aspect-ratio: 1;
+      padding: 1rem;
+      border-radius: 50%;
+      background: $chart;
     }
-    .bar > span {
-      display: block;
-      min-inline-size: 2px;
-      block-size: 100%;
-      border-radius: inherit;
-      background: var(--violet-bar);
+    .donut-center {
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: var(--paper);
+      font: 750 clamp(1rem, 3vw, 1.62rem)/1.15 var(--mono);
+      letter-spacing: -.06em;
+      font-variant-numeric: tabular-nums;
     }
-    [data-category="maintainability"] .bar > span { background: var(--green-bar); }
-    [data-category="documentation"] .bar > span { background: var(--violet-quiet); }
-    [data-category="license"] .bar > span { background: var(--green-quiet); }
-    [data-category="secrets"] .bar > span { background: var(--error); }
-    .metrics { margin-block-start: .65rem; }
+    .donut-center span { color: var(--muted); font: 600 .73rem/1.4 system-ui, sans-serif; letter-spacing: 0; }
+    table { width: 100%; border-collapse: collapse; }
+    .breakdown { font-size: .86rem; }
+    .breakdown th, .breakdown td { padding: .36rem .35rem; border-bottom: 1px solid var(--line); }
+    .breakdown tbody tr:last-child > * { border-bottom: 0; }
+    .breakdown th { text-align: start; font-weight: 550; }
+    .breakdown thead th, .finding-table thead th {
+      color: var(--muted);
+      font-size: .76rem;
+      font-weight: 640;
+      text-align: start;
+    }
+    .breakdown :is(th, td):not(:first-child) { text-align: end; }
+    .breakdown td { font: .82rem/1.3 var(--mono); white-space: nowrap; }
+    .breakdown a { display: inline-flex; align-items: center; gap: .36rem; color: var(--ink); }
+    .swatch {
+      display: inline-block;
+      flex: none;
+      width: .56rem;
+      height: .56rem;
+      border-radius: 50%;
+      background: var(--swatch, var(--line));
+    }
+    [data-category="secrets"] { --swatch: var(--secrets); }
+    [data-category="correctness"] { --swatch: var(--correctness); }
+    [data-category="lint"] { --swatch: var(--lint); }
+    [data-category="complexity"] { --swatch: var(--complexity); }
+    [data-category="duplicates"] { --swatch: var(--duplicates); }
+    [data-category="documentation"] { --swatch: var(--documentation); }
+    [data-category="license"] { --swatch: var(--license); }
+    .metrics { margin-block-start: .46rem; }
     .metric {
       display: grid;
-      grid-template-columns: minmax(max-content, 1fr) minmax(0, 2fr);
-      gap: .7rem;
+      grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+      gap: .55rem;
       align-items: baseline;
-      padding-block: .46rem;
+      padding-block: .37rem;
       border-bottom: 1px solid var(--line);
-      font-size: .875rem;
+      font-size: .87rem;
     }
-    .metric:last-child { padding-bottom: 0; border-bottom: 0; }
-    .metric dt { font-weight: 620; }
-    .metric dd { overflow-wrap: anywhere; text-align: end; }
-    .metric strong { font-variant-numeric: tabular-nums; }
-    .metric span { display: block; color: var(--muted); font-size: .8rem; }
+    .metric:last-child { padding-block-end: 0; border-bottom: 0; }
+    .metric dt { font-weight: 570; }
+    .metric dd { text-align: end; overflow-wrap: anywhere; }
+    .metric strong { color: var(--ink); font: 680 .84rem/1.3 var(--mono); }
+    .metric span { display: block; margin-block-start: .2rem; color: var(--muted); font-size: .8rem; }
+    button, select, input[type="search"], .theme {
+      min-width: 0;
+      min-height: 2.75rem;
+      border: 1px solid var(--control);
+      border-radius: .42rem;
+      background: var(--paper);
+      color: var(--ink);
+      padding: .45rem .67rem;
+      font: inherit;
+    }
+    button, .theme { cursor: pointer; }
+    button:hover, select:hover, .theme:hover { border-color: var(--violet); }
+    .theme { font-size: .82rem; font-weight: 650; }
+    .theme input {
+      appearance: none;
+      display: grid;
+      align-items: center;
+      width: 1.8rem;
+      height: 1rem;
+      margin: 0;
+      padding: .13rem;
+      border: 1px solid var(--control);
+      border-radius: .8rem;
+      background: var(--soft);
+      cursor: pointer;
+    }
+    .theme input::before {
+      content: "";
+      width: .58rem;
+      height: .58rem;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .theme input:checked { border-color: var(--violet); background: var(--violet-soft); }
+    .theme input:checked::before { justify-self: end; background: var(--violet); }
+    .theme:has(input:focus-visible) { outline: 3px solid var(--violet); outline-offset: 3px; }
+    .findings-heading { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: baseline; }
+    .findings-heading h2 { font-size: 1.45rem; }
+    .findings-heading p, .helper, .empty, noscript { color: var(--muted); font-size: .88rem; }
+    .helper { margin-block-start: .35rem; }
     .filters {
       display: grid;
-      grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
-      gap: .7rem;
-      margin-block: 0 .8rem;
-      padding: .85rem;
+      grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr));
+      gap: .65rem;
+      margin-block: .72rem .45rem;
+      padding: .78rem;
       border: 1px solid var(--line);
-      border-radius: .75rem;
+      border-radius: .65rem;
       background: var(--soft);
     }
-    .filter { display: grid; min-width: 0; gap: .24rem; }
-    .filter label { color: var(--muted); font-size: .84rem; font-weight: 700; }
-    .filters input, .filters select { width: 100%; font-size: .9rem; font-weight: 450; text-overflow: ellipsis; }
-    .filters input::placeholder { color: var(--muted); opacity: 1; }
-    .findings-heading { margin-block-end: .75rem; }
-    .count { color: var(--muted); font-size: .88rem; }
-    .finding-list { gap: .6rem; }
-    .finding, .empty { padding: .9rem clamp(.85rem, 2vw, 1.16rem); }
-    .finding {
-      border-inline-start: .25rem solid var(--violet-bar);
+    .filter { display: grid; min-width: 0; gap: .26rem; }
+    .filter label { color: var(--muted); font-size: .8rem; font-weight: 650; }
+    .filter :is(input, select) { width: 100%; font-size: .9rem; }
+    .filter input::placeholder { color: var(--muted); opacity: 1; }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: .5rem 1rem;
+      margin-block-end: .45rem;
+      padding: .16rem 0;
+      background: var(--canvas);
+    }
+    .view-counts, .actions { display: flex; flex-wrap: wrap; gap: .3rem .7rem; }
+    .view-counts div { display: flex; gap: .27rem; align-items: baseline; color: var(--muted); font-size: .83rem; }
+    .view-counts dd { order: -1; color: var(--ink); font: 680 .85rem/1.3 var(--mono); }
+    .actions button { font-size: .82rem; font-weight: 650; }
+    .actions { gap: .35rem; }
+    #reset { color: var(--violet); }
+    .group-list, .file-groups { display: grid; gap: .42rem; }
+    .group-list { margin-block-start: .75rem; }
+    details > summary { cursor: pointer; list-style: none; }
+    details > summary::-webkit-details-marker { display: none; }
+    details > summary::before {
+      content: "";
+      width: .44rem;
+      height: .44rem;
+      margin-inline: .1rem .24rem;
+      border-block-start: 2px solid currentColor;
+      border-inline-end: 2px solid currentColor;
+      transform: rotate(45deg);
+      flex: none;
+    }
+    details[open] > summary::before { transform: rotate(135deg); }
+    .category-group { scroll-margin-block-start: .85rem; }
+    .category-group:target { border-color: var(--violet); }
+    summary {
+      display: flex;
+      align-items: center;
+      gap: .55rem;
+      min-height: 2.78rem;
+      padding: .5rem .8rem;
+      border-radius: inherit;
       overflow-wrap: anywhere;
     }
-    .finding[data-level="error"] { border-inline-start-color: var(--error); }
-    .finding-heading { gap: .28rem .55rem; }
-    .rule { color: var(--violet); background: var(--violet-soft); border-radius: .3rem; padding: .12rem .38rem; }
-    .finding p { color: var(--muted); margin-block: .32rem .42rem; }
-    .location {
-      display: inline;
-      overflow-wrap: anywhere;
-      font: .875rem/1.5 var(--mono);
+    summary:hover { background: var(--soft); }
+    summary:focus-visible { outline-offset: -3px; }
+    .group-name { min-width: 0; flex: 1; font-weight: 680; }
+    .group-errors, .group-count {
+      flex: none;
+      font: 680 .8rem/1.35 var(--mono);
+      font-variant-numeric: tabular-nums;
     }
-    .location span { margin-inline-start: .3rem; }
-    .original { gap: .1rem .5rem; margin-block-start: .3rem; color: var(--muted); font-size: .85rem; }
-    .original a { min-inline-size: 0; }
-    .empty { color: var(--muted); }
-    footer {
-      border-top: 1px solid var(--line);
-      margin-block-start: 2.2rem;
-      padding-block: 1rem 1.5rem;
-      color: var(--muted);
-      font-size: .85rem;
+    .group-errors { color: var(--error); }
+    .group-count {
+      min-width: 2.1rem;
+      padding: .19rem .32rem;
+      border-radius: .28rem;
+      background: var(--violet-soft);
+      color: var(--violet);
+      text-align: center;
     }
-    footer p { max-width: 76ch; }
-    @media (max-width: 48rem) {
-      .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .file-groups { padding: 0 .7rem .7rem; }
+    .file-group {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: .4rem;
+      background: var(--canvas);
     }
-    @media (max-width: 40rem) {
-      .top { min-height: 4rem; }
+    .file-group .group-name { font: 590 .86rem/1.4 var(--mono); }
+    .file-group summary::before { color: var(--muted); }
+    .finding-table { table-layout: fixed; font-size: .88rem; }
+    .finding-table thead th:last-child { width: 9.3rem; }
+    .finding-table th, .finding-table td { padding: .46rem .7rem; border-top: 1px solid var(--line); vertical-align: top; }
+    .finding-heading { flex-wrap: wrap; gap: .28rem .5rem; }
+    .finding td { overflow-wrap: anywhere; }
+    .finding p { margin-block-start: .26rem; color: var(--muted); }
+    .rule { color: var(--violet); }
+    .position { vertical-align: top; }
+    .location { font: .83rem/1.4 var(--mono); }
+    .original, .redacted { color: var(--muted); font-size: .8rem; }
+    .original { margin-block-start: .25rem; }
+    .original > span { margin-inline-end: .2rem; }
+    .empty { padding: .85rem; margin-block-start: .7rem; }
+    footer { margin-block: 1.65rem 1.35rem; color: var(--muted); font-size: .85rem; }
+    footer > p { margin-block-end: .6rem; }
+    .scope > summary { color: var(--ink); font-weight: 650; }
+    .scope > dl { margin: 0 .85rem .7rem; border-top: 1px solid var(--line); }
+    .scope .metric { grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); }
+    @media (max-width: 53rem) {
+      .chart-layout { grid-template-columns: 1fr; justify-items: center; }
+      .filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .filter:first-child { grid-column: 1 / -1; }
+    }
+    @media (max-width: 41rem) {
       .hero, .overview { grid-template-columns: minmax(0, 1fr); }
-      .verdict { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .85rem; }
-      .verdict p { margin: 0; }
-      .overview { margin-block-end: 1.6rem; }
-      .filters input, .filters select { font-size: 1rem; }
+      .verdict { display: flex; align-items: center; }
+      .kpis, .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kpis { gap: .5rem; }
+      .chart-layout { grid-template-columns: auto minmax(0, 1fr); }
+      .filter :is(input, select) { font-size: 1rem; }
+      .finding-table thead th:last-child { width: 5.2rem; }
+      .finding-table :is(th, td) { padding-inline: .46rem; }
+      .file-groups { padding-inline: .42rem; padding-block-end: .42rem; }
+      summary { gap: .36rem; padding-inline: .52rem; }
     }
     @media (max-width: 23rem) {
-      .brand { gap: .45rem; font-size: .84rem; }
-      .theme { padding-inline: .5rem; font-size: .84rem; }
-      .theme-icon { display: none; }
-      .filters { grid-template-columns: minmax(0, 1fr); }
+      .chart-layout { grid-template-columns: minmax(0, 1fr); }
+      .donut { width: 7.4rem; }
+      .revision a { min-width: 0; }
     }
     @media (forced-colors: active) {
-      .bar { border: 1px solid GrayText; }
-      .bar > span { background: Highlight; forced-color-adjust: none; }
-      .status, .severity { border: 1px solid GrayText; }
+      .donut { border: 1px solid CanvasText; }
+      .status, .severity, .swatch, .group-count { border: 1px solid CanvasText; }
+      .theme input { appearance: auto; }
+      .theme input::before { content: none; }
+      :focus-visible { outline-color: Highlight; }
     }
   </style>
 </head>
 <body>
+  <a class="skip" href="#findings-title">Skip to findings</a>
   <div class="shell">
     <header class="top">
       <a class="brand" href="https://fuzzy-technologies.com"><span class="mark" aria-hidden="true">1337</span>Fuzzy Technologies</a>
-      <button id="theme" class="theme" type="button" hidden><span id="theme-icon" class="theme-icon" aria-hidden="true"></span><span id="theme-label"></span></button>
+      <label class="theme"><input id="theme" type="checkbox" role="switch" autocomplete="off"> Light theme</label>
     </header>
     <main>
       <section class="hero" aria-labelledby="report-title">
@@ -313,122 +455,283 @@
           <h1 id="report-title">1337 Code Pulse</h1>
           <div class="revision">
             <a href="$repository_url">$repository</a>
-            <a class="commit" href="$repository_url/commit/$revision" aria-label="GitHub commit $revision"><code>$short_revision</code></a>
+            <a class="commit" href="$repository_url/commit/$revision" aria-label="GitHub commit $revision">$short_revision</a>
           </div>
         </div>
         <div class="verdict">
-          <p>Run status</p>
+          <p>Report status</p>
           <span class="status $status_class">$status</span>
         </div>
       </section>
+
+      <dl class="kpis" aria-label="Run totals">
+        <div class="kpi"><dt>Total findings</dt><dd><strong>$finding_count</strong></dd></div>
+        <div class="kpi kpi--error"><dt>Errors</dt><dd><strong>$error_count</strong></dd></div>
+        <div class="kpi kpi--warning"><dt>Warnings</dt><dd><strong>$warning_count</strong></dd></div>
+        <div class="kpi kpi--coverage"><dt>Tracked files checked</dt><dd><strong>$total_count</strong></dd></div>
+      </dl>
+
       <div class="overview">
         <section class="panel" aria-labelledby="overview-title">
-          <div class="section-heading">
-            <h2 id="overview-title">Findings by category</h2>
-            <p class="overview-count"><strong>$finding_count</strong> <small>total</small></p>
-          </div>
-          <div $overview_visibility>
-            <div class="severity-summary">$severity_summary</div>
-            <ul class="categories" role="list">$category_summary</ul>
+          <h2 id="overview-title">Findings by category</h2>
+          <div class="chart-layout">
+            <div class="donut" aria-hidden="true">
+              <div class="donut-center"><strong>$finding_count</strong><span>findings</span></div>
+            </div>
+            <table class="breakdown" aria-labelledby="overview-title">
+              <thead>
+                <tr><th scope="col">Category</th><th scope="col">Count</th><th scope="col">Share</th></tr>
+              </thead>
+              <tbody>$category_summary</tbody>
+            </table>
           </div>
         </section>
         <section class="panel" aria-labelledby="coverage-title">
-          <div class="section-heading">
-            <h2 id="coverage-title">Check coverage</h2>
-            <p class="overview-count coverage-total"><strong>$total_count</strong> <small>tracked files checked</small></p>
-          </div>
+          <h2 id="coverage-title">Check coverage</h2>
           <dl class="metrics">$metrics</dl>
         </section>
       </div>
+
       <section aria-labelledby="findings-title">
-        <div class="section-heading findings-heading">
-          <h2 id="findings-title">Findings</h2>
-          <p class="count" id="result-count" role="status">$finding_summary</p>
+        <div class="findings-heading">
+          <h2 id="findings-title" tabindex="-1">Explore findings</h2>
+          <p>$finding_summary</p>
         </div>
-        <div class="filters" id="filters" role="group" aria-label="Filter findings" hidden>
+        <p class="helper" $privacy_visibility>Paths and links to files flagged for possible secrets are redacted in this HTML.</p>
+        <noscript $findings_visibility><p>Open a category and file to see its findings. Search, filters and sorting require JavaScript.</p></noscript>
+        <div class="filters" id="filters" role="group" aria-label="Filter and sort findings" hidden>
           <div class="filter">
             <label for="search">Search</label>
-            <input id="search" type="search" placeholder="Path or message" autocomplete="off">
+            <input id="search" type="search" placeholder="Path, rule or message" autocomplete="off">
           </div>
           <div class="filter">
             <label for="category">Category</label>
-            <select id="category" data-filter="category"><option value="">All categories</option>$category_options</select>
+            <select id="category"><option value="">All categories</option>$category_options</select>
           </div>
           <div class="filter">
             <label for="level">Severity</label>
-            <select id="level" data-filter="level"><option value="">All severities</option>$level_options</select>
+            <select id="level"><option value="">All severities</option>$level_options</select>
           </div>
           <div class="filter">
             <label for="rule">Rule</label>
-            <select id="rule" data-filter="rule"><option value="">All rules</option>$rule_options</select>
+            <select id="rule"><option value="">All rules</option>$rule_options</select>
+          </div>
+          <div class="filter">
+            <label for="sort">Sort</label>
+            <select id="sort">
+              <option value="priority">Severity first</option>
+              <option value="count">Most findings</option>
+              <option value="name">Category and file A–Z</option>
+            </select>
           </div>
         </div>
-        <ul class="finding-list" id="finding-list" role="list">$findings</ul>
+        <div class="toolbar" id="toolbar" hidden>
+          <dl class="view-counts" aria-label="Finding counts">
+            <div><dt>total</dt><dd>$finding_count</dd></div>
+            <div><dt>matching</dt><dd id="match-count">$finding_count</dd></div>
+            <div><dt>filtered out</dt><dd id="filtered-count">0</dd></div>
+            <div><dt>in collapsed groups</dt><dd id="collapsed-count">$finding_count</dd></div>
+          </dl>
+          <p class="sr-only" id="result-count" role="status"></p>
+          <div class="actions" aria-label="Finding group actions" role="group">
+            <button id="expand" type="button">Expand all</button>
+            <button id="collapse" type="button">Collapse all</button>
+            <button id="reset" type="button">Reset view</button>
+          </div>
+        </div>
+        <div class="group-list" id="finding-groups">$groups</div>
         <p class="empty" $empty_visibility>No findings from the covered checks.</p>
-        <p class="empty" id="no-matches" hidden>No findings match the selected filters.</p>
+        <p class="empty" id="no-matches" hidden>No findings match your filters. Reset the view to see the full report.</p>
       </section>
     </main>
+
     <footer>
       <p>Coverage follows the checks listed for this commit. Runtime behavior, dependency analysis, and exploitability are outside this report’s scope.</p>
+      <details class="scope">
+        <summary>Planned capabilities</summary>
+        <dl>
+          <div class="metric"><dt>Runtime analysis</dt><dd><strong>Planned / Not implemented</strong><span>This check is unavailable and did not run.</span></dd></div>
+          <div class="metric"><dt>Dependency analysis</dt><dd><strong>Planned / Not implemented</strong><span>This check is unavailable and did not run.</span></dd></div>
+        </dl>
+      </details>
     </footer>
   </div>
   <script>
-    const root = document.documentElement;
-    const themeButton = document.querySelector('#theme');
-    const themeLabel = document.querySelector('#theme-label');
-    const themeIcon = document.querySelector('#theme-icon');
-    const preferredTheme = window.matchMedia('(prefers-color-scheme: dark)');
-    const themeKey = '1337-code-pulse-theme';
-
-    try {
-      const storedTheme = localStorage.getItem(themeKey);
-      if (storedTheme === 'light' || storedTheme === 'dark') root.dataset.theme = storedTheme;
-    } catch { /* The theme can still be changed when local storage is unavailable. */ }
-
-    function isDark() {
-      return root.dataset.theme === 'dark' || (!root.dataset.theme && preferredTheme.matches);
-    }
-
-    function updateThemeButton() {
-      const dark = isDark();
-      themeLabel.textContent = dark ? 'Light mode' : 'Dark mode';
-      themeIcon.textContent = dark ? '☼' : '☾';
-    }
-
-    themeButton.addEventListener('click', () => {
-      root.dataset.theme = isDark() ? 'light' : 'dark';
-      try { localStorage.setItem(themeKey, root.dataset.theme); } catch { /* Keep this page's selection. */ }
-      updateThemeButton();
+    const groupList = document.querySelector('#finding-groups');
+    const groups = Array.from(groupList.children, node => {
+      const files = Array.from(node.querySelectorAll('.file-group'), file => {
+        const name = file.querySelector('.group-name').textContent;
+        const body = file.querySelector('tbody');
+        const rows = Array.from(body.rows, row => ({
+          node: row,
+          searchText: (name + ' ' + row.textContent).toLowerCase(),
+        }));
+        return { node: file, body, rows, name };
+      });
+      return { node, files, name: node.querySelector('.group-name').textContent };
     });
-    preferredTheme.addEventListener('change', updateThemeButton);
-    updateThemeButton();
-    themeButton.hidden = false;
 
-    const findings = Array.from(document.querySelectorAll('#finding-list > li'));
-    if (findings.length) {
-      const filters = document.querySelector('#filters');
+    if (groups.length) {
       const search = document.querySelector('#search');
-      const selections = Array.from(filters.querySelectorAll('select'));
-      const count = document.querySelector('#result-count');
+      const selections = ['category', 'level', 'rule'].map(id => document.getElementById(id));
+      const sort = document.querySelector('#sort');
       const noMatches = document.querySelector('#no-matches');
-      const searchText = findings.map(finding => finding.textContent.toLowerCase());
-      const total = findings.length.toLocaleString('en');
+      const matchingCount = document.querySelector('#match-count');
+      const filteredCount = document.querySelector('#filtered-count');
+      const collapsedCount = document.querySelector('#collapsed-count');
+      const announcement = document.querySelector('#result-count');
+      const expand = document.querySelector('#expand');
+      const collapse = document.querySelector('#collapse');
+      const total = groups.reduce((count, group) => count + group.files.reduce(
+        (fileCount, file) => fileCount + file.rows.length, 0,
+      ), 0);
+      const numbers = new Intl.NumberFormat('en');
+      const names = new Intl.Collator('en', { numeric: true });
+      let matching = total;
+      let pendingCounts = 0;
 
-      function filterFindings() {
-        const query = search.value.trim().toLowerCase();
-        let shown = 0;
-        findings.forEach((finding, index) => {
-          const selected = selections.every(select => !select.value || finding.dataset[select.dataset.filter] === select.value);
-          finding.hidden = !selected || !searchText[index].includes(query);
-          if (!finding.hidden) shown += 1;
-        });
-        count.textContent = shown.toLocaleString('en') + ' of ' + total + ' shown';
-        noMatches.hidden = shown !== 0;
+      function replaceText(node, value) {
+        if (node.textContent !== value) node.textContent = value;
       }
 
-      search.addEventListener('input', filterFindings);
-      selections.forEach(select => select.addEventListener('change', filterFindings));
-      filters.hidden = false;
+      function announceCounts() {
+        pendingCounts = 0;
+        let collapsed = 0;
+        for (const group of groups) {
+          if (!group.node.open) {
+            collapsed += group.count;
+          } else {
+            for (const file of group.files) {
+              if (!file.node.open) collapsed += file.count;
+            }
+          }
+        }
+
+        const count = numbers.format(matching);
+        const filtered = numbers.format(total - matching);
+        const folded = numbers.format(collapsed);
+        replaceText(matchingCount, count);
+        replaceText(filteredCount, filtered);
+        replaceText(collapsedCount, folded);
+        replaceText(announcement, count + ' of ' + numbers.format(total) + ' matching. '
+          + filtered + ' filtered out. ' + folded + ' in collapsed groups.');
+        noMatches.hidden = matching !== 0;
+      }
+
+      function scheduleCounts() {
+        if (!pendingCounts) pendingCounts = requestAnimationFrame(announceCounts);
+      }
+
+      function updateGroup(group, count, errors) {
+        group.count = count;
+        group.errors = errors;
+        group.node.hidden = count === 0;
+
+        const summary = group.node.firstElementChild;
+        const badge = summary.querySelector('.group-count');
+        const errorNote = summary.querySelector('.group-errors');
+        const formatted = numbers.format(count);
+        replaceText(badge, formatted);
+        badge.setAttribute('aria-label', formatted + (count === 1 ? ' finding' : ' findings'));
+        errorNote.hidden = errors === 0;
+        replaceText(errorNote, numbers.format(errors) + (errors === 1 ? ' error' : ' errors'));
+      }
+
+      function sortGroups(a, b) {
+        if (sort.value === 'priority' && a.errors !== b.errors) {
+          return b.errors - a.errors;
+        }
+        if (sort.value !== 'name' && a.count !== b.count) return b.count - a.count;
+        return names.compare(a.name, b.name);
+      }
+
+      function orderFindings() {
+        for (const group of groups) {
+          const files = [...group.files].sort(sortGroups);
+          for (const file of files) {
+            const rows = [...file.rows].sort((a, b) => {
+              const x = a.node.dataset;
+              const y = b.node.dataset;
+              if (sort.value === 'priority' && x.level !== y.level) return x.level.localeCompare(y.level);
+              return Number(x.line) - Number(y.line) || names.compare(x.rule, y.rule);
+            });
+            file.body.append(...rows.map(row => row.node));
+          }
+          group.node.lastElementChild.append(...files.map(file => file.node));
+        }
+        groupList.append(...[...groups].sort(sortGroups).map(group => group.node));
+      }
+
+      function updateFile(file, terms, chosen) {
+        let count = 0;
+        let errors = 0;
+        for (const row of file.rows) {
+          const data = row.node.dataset;
+          const matches = chosen.every(([key, value]) => data[key] === value)
+            && terms.every(term => row.searchText.includes(term));
+          row.node.hidden = !matches;
+          if (matches) {
+            count += 1;
+            errors += Number(data.level === 'error');
+          }
+        }
+        updateGroup(file, count, errors);
+      }
+
+      function applyFilters(reveal) {
+        const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        const chosen = selections.filter(select => select.value).map(select => [select.id, select.value]);
+        matching = 0;
+        for (const group of groups) {
+          for (const file of group.files) updateFile(file, terms, chosen);
+          const count = group.files.reduce((sum, file) => sum + file.count, 0);
+          const errors = group.files.reduce((sum, file) => sum + file.errors, 0);
+          updateGroup(group, count, errors);
+          matching += count;
+        }
+        orderFindings();
+
+        if (reveal && (chosen.length || terms.length)) setDisclosures(true, matching <= 40);
+        scheduleCounts();
+      }
+
+      function setDisclosures(openCategories, openFiles) {
+        for (const group of groups) {
+          group.node.open = openCategories && Boolean(group.count);
+          for (const file of group.files) file.node.open = openFiles && Boolean(file.count);
+        }
+        scheduleCounts();
+      }
+
+      function resetView() {
+        search.value = '';
+        for (const select of selections) select.value = '';
+        sort.value = 'priority';
+        applyFilters(false);
+        setDisclosures(false, false);
+      }
+
+      search.addEventListener('input', () => applyFilters(true));
+      for (const select of selections) select.addEventListener('change', () => applyFilters(true));
+      sort.addEventListener('change', orderFindings);
+      groupList.addEventListener('toggle', scheduleCounts, true);
+      expand.addEventListener('click', () => setDisclosures(true, true));
+      collapse.addEventListener('click', () => setDisclosures(false, false));
+      document.querySelector('#reset').addEventListener('click', resetView);
+      for (const link of document.querySelectorAll('[data-jump]')) {
+        link.addEventListener('click', event => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          resetView();
+          document.querySelector('#category').value = link.dataset.jump;
+          applyFilters(true);
+          document.querySelector('#findings-title').focus();
+        });
+      }
+
+      applyFilters(false);
+      document.querySelector('#filters').hidden = false;
+      document.querySelector('#toolbar').hidden = false;
     }
   </script>
 </body>

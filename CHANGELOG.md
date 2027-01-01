@@ -1,5 +1,12 @@
 # 1337 Code Pulse Changelog
 
+## Unreleased
+
+- Group findings by category and file in the offline HTML report. Add an accessible
+  breakdown, search, severity filters, sorting and counts for filtered and collapsed
+  findings.
+- Redact links and paths to files flagged for possible secrets throughout the HTML report.
+
 # Major 1
 
 ## Minor 1.1
