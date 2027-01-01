@@ -124,10 +124,13 @@ def PrepareReports(project: Path, tools: Path, directory: Path) -> dict[str, str
     version = os.environ["QUALITY_VERSION"]
     VerifyTools(tools, version)
     extra: tuple[str, ...] = ()
+    requested_limit: int | None = None
 
     if version == "0.4.166":
+        raw_limit = os.environ["MAX_COMPLEXITY"]
+        requested_limit = int(raw_limit)
         extra = ("--code-pulse", "--ruff", os.environ["PULSE_RUFF"],
-                 "--max-complexity", os.environ["MAX_COMPLEXITY"])
+                 "--max-complexity", raw_limit)
 
     report = CheckProject(project, tools, directory / "1337-quality.json",
                           os.environ["ALLOWED_LICENSE"], extra)
@@ -136,6 +139,10 @@ def PrepareReports(project: Path, tools: Path, directory: Path) -> dict[str, str
         raise ValueError("Incomplete Code Pulse report.")
 
     sarif: dict[str, Any] = BuildSarif(report, ACTION_VERSION)
+
+    if requested_limit is not None and report["pulse"]["max_complexity"] != requested_limit:
+        raise ValueError("The reported complexity limit differs from max-complexity.")
+
     count = len(sarif["runs"][0]["results"])
     revision = Revision(project) or os.environ["GITHUB_SHA"]
     html = BuildHtml(report, sarif, os.environ["GITHUB_REPOSITORY"], revision)
