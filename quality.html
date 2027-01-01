@@ -341,6 +341,51 @@
     .actions button { font-size: .82rem; font-weight: 650; }
     .actions { gap: .35rem; }
     #reset { color: var(--violet); }
+    button:disabled { opacity: .55; cursor: default; }
+    .exclusions {
+      margin-block: .5rem .7rem;
+      border: 1px solid var(--line);
+      border-radius: .65rem;
+      background: var(--paper);
+    }
+    .exclusions > summary { font-size: .9rem; }
+    .exclusions .group-count { margin-inline-start: auto; }
+    .exclusion-editor { padding: 0 .8rem .8rem; }
+    .exclusion-controls, .exclusion-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: .45rem;
+      margin-block-start: .55rem;
+    }
+    .exclusion-controls .filter { max-width: 100%; }
+    .exclusion-controls button, .exclusion-actions button { font-size: .83rem; font-weight: 650; }
+    #exclusion-apply { background: var(--violet-soft); color: var(--violet); }
+    .exclusion-options, .exclusion-active-list {
+      max-height: 11rem;
+      overflow: auto;
+      margin-block: .55rem;
+      border: 1px solid var(--line);
+      border-radius: .4rem;
+      background: var(--canvas);
+    }
+    .exclusion-options label {
+      display: flex;
+      min-height: 2.75rem;
+      gap: .55rem;
+      align-items: center;
+      padding-inline: .65rem;
+      font-size: .87rem;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+    .exclusion-options label + label { border-top: 1px solid var(--line); }
+    .exclusion-options label:hover { background: var(--soft); }
+    .exclusion-options label:has(input:focus-visible) { outline: 2px solid var(--violet); outline-offset: -2px; }
+    .exclusion-options input { accent-color: var(--violet); }
+    .exclusion-active-list { padding: .38rem 1.6rem; font-size: .85rem; overflow-wrap: anywhere; }
+    .exclusion-preview { font-size: .88rem; }
+    .exclusion-editor .helper { overflow-wrap: anywhere; }
     .group-list, .file-groups { display: grid; gap: .42rem; }
     .group-list { margin-block-start: .75rem; }
     details > summary { cursor: pointer; list-style: none; }
@@ -506,30 +551,63 @@
           </div>
           <div class="filter">
             <label for="category">Category</label>
-            <select id="category"><option value="">All categories</option>$category_options</select>
+            <select id="category" autocomplete="off"><option value="">All categories</option>$category_options</select>
           </div>
           <div class="filter">
             <label for="level">Severity</label>
-            <select id="level"><option value="">All severities</option>$level_options</select>
+            <select id="level" autocomplete="off"><option value="">All severities</option>$level_options</select>
           </div>
           <div class="filter">
             <label for="rule">Rule</label>
-            <select id="rule"><option value="">All rules</option>$rule_options</select>
+            <select id="rule" autocomplete="off"><option value="">All rules</option>$rule_options</select>
           </div>
           <div class="filter">
             <label for="sort">Sort</label>
-            <select id="sort">
+            <select id="sort" autocomplete="off">
               <option value="priority">Severity first</option>
               <option value="count">Most findings</option>
               <option value="name">Category and file A–Z</option>
             </select>
           </div>
         </div>
+        <details class="exclusions" id="exclusions" hidden>
+          <summary><span>Display exclusions</span><span class="group-count" id="exclusion-active">0 active</span></summary>
+          <div class="exclusion-editor">
+            <p class="helper">Hide selected findings for this viewing session. The report and its original result stay intact.</p>
+            <div class="exclusion-controls">
+              <div class="filter">
+                <label for="exclusion-kind">Select by</label>
+                <select id="exclusion-kind" autocomplete="off">
+                  <option value="category">Category</option>
+                  <option value="rule">Rule</option>
+                  <option value="file">File</option>
+                </select>
+              </div>
+              <div class="actions" role="group" aria-label="Select in this list">
+                <button type="button" id="exclusion-select-all">Select all in list</button>
+                <button type="button" id="exclusion-select-none">Select none in list</button>
+              </div>
+            </div>
+            <div class="exclusion-options" id="exclusion-options" role="group" aria-label="Exclusion options"></div>
+            <p class="helper" id="exclusion-no-options" hidden>No eligible files in this report.</p>
+            <p class="exclusion-preview" id="exclusion-preview" role="status"></p>
+            <div class="exclusion-actions">
+              <button type="button" id="exclusion-apply" disabled>Apply exclusions</button>
+              <button type="button" id="exclusion-undo" disabled>Undo last apply</button>
+            </div>
+            <details id="exclusion-active-details" hidden>
+              <summary>View active selections</summary>
+              <ul class="exclusion-active-list" id="exclusion-active-list" tabindex="0"></ul>
+            </details>
+          </div>
+        </details>
         <div class="toolbar" id="toolbar" hidden>
           <dl class="view-counts" aria-label="Finding counts">
             <div><dt>total</dt><dd>$finding_count</dd></div>
             <div><dt>matching</dt><dd id="match-count">$finding_count</dd></div>
             <div><dt>filtered out</dt><dd id="filtered-count">0</dd></div>
+            <div><dt>excluded by selection</dt><dd id="excluded-count">0</dd></div>
+            <div><dt>hidden by either</dt><dd id="hidden-count">0</dd></div>
             <div><dt>in collapsed groups</dt><dd id="collapsed-count">$finding_count</dd></div>
           </dl>
           <p class="sr-only" id="result-count" role="status"></p>
@@ -541,7 +619,7 @@
         </div>
         <div class="group-list" id="finding-groups">$groups</div>
         <p class="empty" $empty_visibility>No findings from the covered checks.</p>
-        <p class="empty" id="no-matches" hidden>No findings match your filters. Reset the view to see the full report.</p>
+        <p class="empty" id="no-matches" hidden>No findings match this view. Reset the view to see the full report.</p>
       </section>
     </main>
 
@@ -557,16 +635,51 @@
     </footer>
   </div>
   <script>
+    function isExcluded(row, keys) {
+      return row.exclusionKeys.some(key => keys.has(key));
+    }
+
+    function countView(rows, keys) {
+      const counts = { filtered: 0, excluded: 0, overlap: 0, hidden: 0, matching: 0 };
+      for (const row of rows) {
+        const excluded = isExcluded(row, keys);
+        counts.filtered += Number(row.filtered);
+        counts.excluded += Number(excluded);
+        counts.overlap += Number(row.filtered && excluded);
+        counts.hidden += Number(row.filtered || excluded);
+      }
+      counts.matching = rows.length - counts.hidden;
+      return counts;
+    }
+
+    function fileExclusionKey(body, name) {
+      const location = body.querySelector('.position .location');
+      if (!location || !name) return null;
+
+      // A displayed escape may stand for a literal string or a control character.
+      if (!/\\(?:[nrt]|x[0-9a-f]{2}|u[0-9a-f]{4}|U[0-9a-f]{8})/.test(name)) {
+        return 'file:path:' + name;
+      }
+      const href = location.getAttribute('href');
+      return href ? 'file:url:' + href.split('#', 1)[0] : null;
+    }
+
     const groupList = document.querySelector('#finding-groups');
     const groups = Array.from(groupList.children, node => {
       const files = Array.from(node.querySelectorAll('.file-group'), file => {
         const name = file.querySelector('.group-name').textContent;
         const body = file.querySelector('tbody');
-        const rows = Array.from(body.rows, row => ({
-          node: row,
-          searchText: (name + ' ' + row.textContent).toLowerCase(),
-        }));
-        return { node: file, body, rows, name };
+        const fileKey = fileExclusionKey(body, name);
+        const rows = Array.from(body.rows, row => {
+          const { category, rule } = row.dataset;
+          const exclusionKeys = ['category:' + category, 'rule:' + rule];
+          if (fileKey) exclusionKeys.push(fileKey);
+          return {
+            node: row, exclusionKeys, filtered: false,
+            searchText: (name + ' ' + row.textContent).toLowerCase(),
+          };
+        });
+        return { node: file, body, rows, name, fileKey };
       });
       return { node, files, name: node.querySelector('.group-name').textContent };
     });
@@ -578,16 +691,39 @@
       const noMatches = document.querySelector('#no-matches');
       const matchingCount = document.querySelector('#match-count');
       const filteredCount = document.querySelector('#filtered-count');
+      const excludedCount = document.querySelector('#excluded-count');
+      const hiddenCount = document.querySelector('#hidden-count');
       const collapsedCount = document.querySelector('#collapsed-count');
       const announcement = document.querySelector('#result-count');
       const expand = document.querySelector('#expand');
       const collapse = document.querySelector('#collapse');
-      const total = groups.reduce((count, group) => count + group.files.reduce(
-        (fileCount, file) => fileCount + file.rows.length, 0,
-      ), 0);
+      const files = groups.flatMap(group => group.files);
+      const findings = files.flatMap(file => file.rows);
+      const total = findings.length;
       const numbers = new Intl.NumberFormat('en');
       const names = new Intl.Collator('en', { numeric: true });
-      let matching = total;
+      const exclusionsPanel = document.querySelector('#exclusions');
+      const exclusionsKind = document.querySelector('#exclusion-kind');
+      const exclusionsOptions = document.querySelector('#exclusion-options');
+      const exclusionPreview = document.querySelector('#exclusion-preview');
+      const applyExclusions = document.querySelector('#exclusion-apply');
+      const undoExclusions = document.querySelector('#exclusion-undo');
+      const selectAll = document.querySelector('#exclusion-select-all');
+      const selectNone = document.querySelector('#exclusion-select-none');
+      const optionsFor = kind => Array.from(document.querySelector('#' + kind).options)
+        .filter(option => option.value)
+        .map(option => [kind + ':' + option.value, option.textContent]);
+      const fileOptions = new Map(files.filter(file => file.fileKey).map(file => [file.fileKey, file.name]));
+      const choices = {
+        category: optionsFor('category'),
+        rule: optionsFor('rule'),
+        file: [...fileOptions].sort((a, b) => names.compare(a[1], b[1])),
+      };
+      const labels = new Map(Object.values(choices).flat());
+      let active = new Set();
+      let draft = new Set();
+      let previous = null;
+      let view = countView(findings, active);
       let pendingCounts = 0;
 
       function replaceText(node, value) {
@@ -607,15 +743,20 @@
           }
         }
 
-        const count = numbers.format(matching);
-        const filtered = numbers.format(total - matching);
+        const count = numbers.format(view.matching);
+        const filtered = numbers.format(view.filtered);
+        const excluded = numbers.format(view.excluded);
+        const hidden = numbers.format(view.hidden);
         const folded = numbers.format(collapsed);
         replaceText(matchingCount, count);
         replaceText(filteredCount, filtered);
+        replaceText(excludedCount, excluded);
+        replaceText(hiddenCount, hidden);
         replaceText(collapsedCount, folded);
         replaceText(announcement, count + ' of ' + numbers.format(total) + ' matching. '
-          + filtered + ' filtered out. ' + folded + ' in collapsed groups.');
-        noMatches.hidden = matching !== 0;
+          + filtered + ' filtered out. ' + excluded + ' excluded by selection. '
+          + hidden + ' hidden by either. ' + folded + ' in collapsed groups.');
+        noMatches.hidden = view.matching !== 0;
       }
 
       function scheduleCounts() {
@@ -667,10 +808,11 @@
         let errors = 0;
         for (const row of file.rows) {
           const data = row.node.dataset;
-          const matches = chosen.every(([key, value]) => data[key] === value)
-            && terms.every(term => row.searchText.includes(term));
-          row.node.hidden = !matches;
-          if (matches) {
+          row.filtered = !chosen.every(([key, value]) => data[key] === value)
+            || !terms.every(term => row.searchText.includes(term));
+          row.excluded = isExcluded(row, active);
+          row.node.hidden = row.filtered || row.excluded;
+          if (!row.node.hidden) {
             count += 1;
             errors += Number(data.level === 'error');
           }
@@ -681,17 +823,17 @@
       function applyFilters(reveal) {
         const terms = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
         const chosen = selections.filter(select => select.value).map(select => [select.id, select.value]);
-        matching = 0;
         for (const group of groups) {
           for (const file of group.files) updateFile(file, terms, chosen);
           const count = group.files.reduce((sum, file) => sum + file.count, 0);
           const errors = group.files.reduce((sum, file) => sum + file.errors, 0);
           updateGroup(group, count, errors);
-          matching += count;
         }
+        view = countView(findings, active);
         orderFindings();
 
-        if (reveal && (chosen.length || terms.length)) setDisclosures(true, matching <= 40);
+        if (reveal && (chosen.length || terms.length)) setDisclosures(true, view.matching <= 40);
+        previewExclusions();
         scheduleCounts();
       }
 
@@ -703,13 +845,103 @@
         scheduleCounts();
       }
 
-      function resetView() {
+      function previewExclusions() {
+        const preview = countView(findings, draft);
+        const changed = draft.size !== active.size || [...draft].some(key => !active.has(key));
+        const text = 'Preview: ' + numbers.format(preview.excluded) + ' excluded across the full report · '
+          + numbers.format(preview.overlap) + ' already filtered out · '
+          + numbers.format(preview.hidden) + ' hidden by either · '
+          + numbers.format(preview.matching) + ' still matching.';
+        replaceText(exclusionPreview, text);
+        applyExclusions.disabled = !changed;
+      }
+
+      function renderOptions() {
+        const options = choices[exclusionsKind.value];
+        const nodes = options.map(([key, name]) => {
+          const label = document.createElement('label');
+          const input = document.createElement('input');
+          const caption = document.createElement('bdi');
+          input.type = 'checkbox';
+          input.autocomplete = 'off';
+          input.checked = draft.has(key);
+          caption.textContent = name;
+          input.addEventListener('change', () => {
+            if (input.checked) draft.add(key);
+            else draft.delete(key);
+            previewExclusions();
+          });
+          label.append(input, caption);
+          return label;
+        });
+        exclusionsOptions.replaceChildren(...nodes);
+        exclusionsOptions.hidden = options.length === 0;
+        document.querySelector('#exclusion-no-options').hidden = options.length !== 0;
+        selectAll.disabled = selectNone.disabled = options.length === 0;
+      }
+
+      function renderActive() {
+        replaceText(document.querySelector('#exclusion-active'), numbers.format(active.size) + ' active');
+        const items = [...active].map(key => {
+          const item = document.createElement('li');
+          const kind = key.split(':', 1)[0];
+          item.textContent = kind[0].toUpperCase() + kind.slice(1) + ' · ' + labels.get(key);
+          return item;
+        });
+        document.querySelector('#exclusion-active-list').replaceChildren(...items);
+        document.querySelector('#exclusion-active-details').hidden = !items.length;
+        undoExclusions.disabled = previous === null;
+      }
+
+      function selectList(selected) {
+        for (const [key] of choices[exclusionsKind.value]) {
+          if (selected) draft.add(key);
+          else draft.delete(key);
+        }
+        renderOptions();
+        previewExclusions();
+      }
+
+      function clearFilters() {
         search.value = '';
         for (const select of selections) select.value = '';
         sort.value = 'priority';
+      }
+
+      function resetView() {
+        clearFilters();
+        active.clear();
+        draft.clear();
+        previous = null;
+        exclusionsKind.value = 'category';
+        exclusionsPanel.open = false;
+        document.querySelector('#exclusion-active-details').open = false;
+        renderOptions();
+        renderActive();
         applyFilters(false);
         setDisclosures(false, false);
       }
+
+      exclusionsKind.addEventListener('change', renderOptions);
+      selectAll.addEventListener('click', () => selectList(true));
+      selectNone.addEventListener('click', () => selectList(false));
+      applyExclusions.addEventListener('click', () => {
+        previous = active;
+        active = new Set(draft);
+        renderActive();
+        applyFilters(false);
+        undoExclusions.focus();
+      });
+      undoExclusions.addEventListener('click', () => {
+        if (previous === null) return;
+        active = previous;
+        draft = new Set(active);
+        previous = null;
+        renderOptions();
+        renderActive();
+        applyFilters(false);
+        exclusionsKind.focus();
+      });
 
       search.addEventListener('input', () => applyFilters(true));
       for (const select of selections) select.addEventListener('change', () => applyFilters(true));
@@ -722,14 +954,15 @@
         link.addEventListener('click', event => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
-          resetView();
+          clearFilters();
           document.querySelector('#category').value = link.dataset.jump;
           applyFilters(true);
           document.querySelector('#findings-title').focus();
         });
       }
 
-      applyFilters(false);
+      resetView();
+      exclusionsPanel.hidden = false;
       document.querySelector('#filters').hidden = false;
       document.querySelector('#toolbar').hidden = false;
     }
