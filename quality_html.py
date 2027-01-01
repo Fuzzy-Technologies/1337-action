@@ -3,6 +3,7 @@
 
 """Render a validated repository quality report as standalone HTML."""
 
+import hashlib
 import re
 from collections import Counter
 from dataclasses import dataclass
@@ -61,6 +62,7 @@ class _Finding:
     message: str
     location: str
     original: str
+    occurrence: int
 
 
 def _DisplayPath(path: str) -> str:
@@ -133,7 +135,7 @@ def _RenderOriginal(result: dict, blob_url: str, sensitive: set[str]) -> str:
     return f'<div class="original"><span>Original occurrence</span> {link}</div>'
 
 
-def _PrepareFinding(result: dict, blob_url: str, sensitive: set[str]) -> _Finding:
+def _PrepareFinding(result: dict, blob_url: str, sensitive: set[str], index: int) -> _Finding:
     """Prepare a safe grouping key and redact possible-secret diagnostic text."""
 
     rule = result["ruleId"]
@@ -149,7 +151,7 @@ def _PrepareFinding(result: dict, blob_url: str, sensitive: set[str]) -> _Findin
     return _Finding(
         rule, result.get("level", "error"), path, line, message,
         _RenderLocation(path, blob_url, line, column, show_path=False),
-        _RenderOriginal(result, blob_url, sensitive),
+        _RenderOriginal(result, blob_url, sensitive), index,
     )
 
 
@@ -161,7 +163,7 @@ def _CollectFindings(results: list[dict], blob_url: str) -> list[_Finding]:
         for result in results
         if result["ruleId"] == "possible-secret"
     }
-    return [_PrepareFinding(result, blob_url, sensitive) for result in results]
+    return [_PrepareFinding(result, blob_url, sensitive, index) for index, result in enumerate(results)]
 
 
 def _FindingRow(finding: _Finding) -> str:
@@ -170,7 +172,7 @@ def _FindingRow(finding: _Finding) -> str:
     label, category = _RULES[finding.rule]
     return (
         f'<tr class="finding" data-rule="{finding.rule}" data-category="{category}" '
-        f'data-level="{finding.level}" data-line="{finding.line}">'
+        f'data-level="{finding.level}" data-line="{finding.line}" data-occurrence="{finding.occurrence}">'
         f'<td><div class="finding-heading"><span class="severity {finding.level}">'
         f'{_LEVEL_LABELS[finding.level]}</span>'
         f'<strong>{label}</strong> <code class="rule">{finding.rule}</code></div>'
@@ -312,7 +314,22 @@ def _Coverage(report: dict) -> tuple[int, str]:
     return total, "\n".join(metrics)
 
 
-def BuildHtml(report: dict, sarif: dict, repository: str, revision: str) -> str:
+def _Comparison(record: str) -> str:
+    """Inline a generated, inert record and its independent export checksum."""
+
+    if not record or any(c in record for c in "<>&"):
+        return (
+            '<details id="comparison"><summary>Compare with a baseline</summary>'
+            '<p class="compare-body">Comparison unavailable. Use the current profile on a clean GitHub '
+            'checkout with complete coverage and an assessed license. All findings remain available.</p></details>'
+        )
+
+    template = Path(__file__).with_name("quality_compare.html").read_text(encoding="utf-8")
+    digest = hashlib.sha256(record.encode()).hexdigest()
+    return template.replace("@@digest@@", digest).replace("@@record@@", record)
+
+
+def BuildHtml(report: dict, sarif: dict, repository: str, revision: str, *, baseline: str = "") -> str:
     """Render the validated quality report and SARIF generated from it."""
 
     if not _REPOSITORY_PATTERN.fullmatch(repository) or repository.split("/")[1] in {".", ".."}:
@@ -332,6 +349,7 @@ def BuildHtml(report: dict, sarif: dict, repository: str, revision: str) -> str:
     template = Template(Path(__file__).with_name("quality.html").read_text(encoding="utf-8"))
 
     return template.substitute(
+        comparison=_Comparison(baseline),
         repository=repository,
         repository_url=repository_url,
         revision=revision,

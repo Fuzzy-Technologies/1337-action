@@ -19,6 +19,7 @@ if __name__ == "__main__":
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from quality_baseline import Baseline, Capture
 from quality_html import BuildHtml
 from quality_sarif import BuildSarif
 
@@ -132,6 +133,7 @@ def PrepareReports(project: Path, tools: Path, directory: Path) -> dict[str, str
         extra = ("--code-pulse", "--ruff", os.environ["PULSE_RUFF"],
                  "--max-complexity", raw_limit)
 
+    before = Capture(project, version)
     report = CheckProject(project, tools, directory / "1337-quality.json",
                           os.environ["ALLOWED_LICENSE"], extra)
 
@@ -145,7 +147,9 @@ def PrepareReports(project: Path, tools: Path, directory: Path) -> dict[str, str
 
     count = len(sarif["runs"][0]["results"])
     revision = Revision(project) or os.environ["GITHUB_SHA"]
-    html = BuildHtml(report, sarif, os.environ["GITHUB_REPOSITORY"], revision)
+    after = Capture(project, version) if before and before.revision == revision else None
+    baseline = Baseline(before, after, report, sarif, REVISIONS[version], os.environ["ALLOWED_LICENSE"])
+    html = BuildHtml(report, sarif, os.environ["GITHUB_REPOSITORY"], revision, baseline=baseline)
     sarif_path = directory / "1337-quality.sarif"
     html_path = directory / "1337-quality.html"
 
